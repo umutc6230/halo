@@ -120,7 +120,9 @@ pub fn shelf_drag(app: AppHandle, name: String) -> Result<(), String> {
     }
     let path = p.to_string_lossy().to_string();
     app.run_on_main_thread(move || {
-        let _ = crate::drag::drag_file(&path);
+        if let Err(e) = crate::drag::drag_file(&path) {
+            eprintln!("[drag] {path}: {e:?}");
+        }
     })
     .map_err(|_| "Surukleme baslatilamadi.".to_string())
 }

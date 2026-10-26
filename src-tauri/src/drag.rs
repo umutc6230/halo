@@ -6,9 +6,10 @@ mod platform {
     use windows::core::{implement, Result, BOOL, HRESULT};
     use windows::Win32::Foundation::{DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, S_OK};
     use windows::Win32::System::Ole::{DoDragDrop, IDropSource, IDropSource_Impl, DROPEFFECT, DROPEFFECT_COPY};
-    use windows::Win32::System::SystemServices::{MK_LBUTTON, MODIFIERKEYS_FLAGS};
-    use windows::Win32::UI::Shell::Common::ITEMIDLIST;
-    use windows::Win32::UI::Shell::{SHCreateDataObject, SHParseDisplayName, ILFree};
+    use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+    use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON};
+    use windows::Win32::UI::Shell::{BHID_DataObject, IShellItem, SHCreateItemFromParsingName};
     use windows::Win32::System::Com::IDataObject;
     use windows::core::HSTRING;
 
@@ -16,10 +17,14 @@ mod platform {
     struct Source;
 
     impl IDropSource_Impl for Source_Impl {
-        fn QueryContinueDrag(&self, escape: BOOL, keys: MODIFIERKEYS_FLAGS) -> HRESULT {
+        fn QueryContinueDrag(&self, escape: BOOL, _keys: MODIFIERKEYS_FLAGS) -> HRESULT {
+            // Basma WebView2 surecine gittigi icin `keys` bu is parcaciginda tusu birakilmis gosterir
+            // (surukleme aninda dusuyordu); fiziksel tus durumu okunur.
+            let vk = if unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0 { VK_RBUTTON } else { VK_LBUTTON };
+            let down = unsafe { GetAsyncKeyState(vk.0 as i32) } as u16 & 0x8000 != 0;
             if escape.as_bool() {
                 DRAGDROP_S_CANCEL
-            } else if keys.0 & MK_LBUTTON.0 == 0 {
+            } else if !down {
                 DRAGDROP_S_DROP
             } else {
                 S_OK
@@ -32,17 +37,12 @@ mod platform {
 
     pub fn drag_file(path: &str) -> Result<()> {
         unsafe {
-            let mut pidl: *mut ITEMIDLIST = std::ptr::null_mut();
-            SHParseDisplayName(&HSTRING::from(path), None, &mut pidl, 0, None)?;
-            let items = [pidl as *const ITEMIDLIST];
-            let data: Result<IDataObject> = SHCreateDataObject(None, Some(&items), None);
-            let res = data.and_then(|d| {
-                let src: IDropSource = Source.into();
-                let mut effect = DROPEFFECT::default();
-                DoDragDrop(&d, &src, DROPEFFECT_COPY, &mut effect).ok()
-            });
-            ILFree(Some(pidl));
-            res
+            // Kabugun kendi veri nesnesi (CF_HDROP + IDList); Gezgin, masaustu ve e-posta kabul eder.
+            let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(path), None)?;
+            let data: IDataObject = item.BindToHandler(None, &BHID_DataObject)?;
+            let src: IDropSource = Source.into();
+            let mut effect = DROPEFFECT::default();
+            DoDragDrop(&data, &src, DROPEFFECT_COPY, &mut effect).ok()
         }
     }
 }
