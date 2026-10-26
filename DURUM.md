@@ -7,7 +7,7 @@ Ekranin ust ortasinda yasayan, Nusa'nin gorunum ve hareketini birebir tasiyan ki
 
 ## Calistir / test
 - `npm install` sonra `npm run tauri dev`
-- `npm test` (vitest, 27 test) + `cargo test --manifest-path src-tauri/Cargo.toml` (11 test)
+- `npm test` (vitest, 27 test) + `cargo test --manifest-path src-tauri/Cargo.toml` (17 test)
 - Referans: `docs/nusa-ref/` (yerel; kaynak `Documents\nusa-referans`)
 
 ## Asamalar
@@ -20,17 +20,18 @@ Ekranin ust ortasinda yasayan, Nusa'nin gorunum ve hareketini birebir tasiyan ki
 - [x] Maskot: 15 sn hareketsizlikte iki goz, bakinma, uyku + "z", dokununca ^ ^ ve el sallama (Ghidra: FUN_1400015ee/14002c375/1400394a7/140038f0f)
 - [x] Asistan (nanobot 0.3.5, OpenRouter, claude-haiku-5.5): Asistan sekmesi (akan cevap, markdown, kopyala), raf eylemleri (Ac/Metni cikar/Ozetle/Cevir/Sor), taranmis PDF -> Windows.Data.Pdf ile sayfa resmi -> OCR, web arama
 - [x] Nusa ekleri: BT/ag/sarj balonlari (halka), dil HUD, bildirim melodileri (FUN_140015523), balon dalga ikonlari, acilis pop, golge, kapsul canli ses dalgasi, maskot isiltisi, su grafigi buyume, raftan disari surukleme
+- [x] Asistan tam entegre (nanobot gateway): cron/hatirlatma, heartbeat, oturum; ayarlar: OpenRouter anahtari (DPAPI), model listesi (cache + Yenile + arama), model degistir, Test; Gorevler (calistir/durdur/sil); Yeni sohbet
 - [ ] Ses: OpenAI STT/TTS (bas-konus)
 - [ ] PC kontrolu: Windows-MCP (guvenlik taramasi + Halo onay katmani)
 - [ ] Asama 3: PC komutlari + ekrani gorme
 
-## Son oturum (2026-10-26, GUI testi)
-Fare/klavye ile uctan uca test. Duzeltilenler: balon dalga halkalari gorunmuyordu (CSS opacity SVG niteligini eziyor); raftan disari surukleme hic calismiyordu (WebView2 basmayi aldigi icin `keys` bos -> GetAsyncKeyState; SHCreateDataObject yerine IShellItem BindToHandler(BHID_DataObject)). Eski testten kalan debug exe'li "Windows ile baslat" kaydi silindi.
+## Son oturum (2026-10-26, asistan entegrasyonu)
+nanobot `serve` -> `gateway` (cron icin). Halo WebSocket istemcisi (Rust, tokio-tungstenite), webui tokeni ile gorev eylemleri, is nesnesiyle surec yasam dongusu. Asistan sekmesine ayarlar/model secici/gorevler sayfalari. Su hatirlaticisi: aralik -/+ (15-120 dk), Sifirla ayarlari sifirlar, etiketler acik. Backend uctan uca dogrulandi (gorev ekle/listele/durdur, saat bilgisi ile tek turda dogru tarih); arayuz testi ekran kilidi yuzunden yarim.
 
 ## Siradaki adim
-1. Soz seridi + 520 soz paneli: sozu olan bir sarkiyla dene (lrclib).
-2. BT/ag balonlari gercek cihazla (kulaklik bagla/kopar, Wi-Fi kapat/ac).
-3. Asistan yol haritasi: model secici (OpenRouter listesi + cache + Test), Windows-MCP (tarama + onay), e-posta, zamanli gorev, ses.
+1. Asistan arayuzunu ekranda test et: ayarlar, anahtar ekle/sil, model listesi/arama/secim/Test, Gorevler, cron bildirimi.
+2. Soz seridi + 520 soz paneli (sozu olan sarki), BT/ag balonlari (gercek cihaz).
+3. Sonraki: e-posta kanali (nanobot email), Windows-MCP + onay katmani, ses.
 
 ## Acik sorunlar
 - Maskot: goz dolgu rengi (beyaz), el sallama hizi, "z" punto ve maskot yaylarinin k/c degerleri koddan tam cikarilamadi; makul degerler kullanildi, Nusa ile yan yana dogrulanmali.
