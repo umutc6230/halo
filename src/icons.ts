@@ -1,0 +1,36 @@
+// Satir ici SVG ikonlar (24x24 viewBox, currentColor).
+const svg = (body: string, fill = false) =>
+  `<svg viewBox="0 0 24 24" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}>${body}</svg>`;
+
+export const I = {
+  bolt: svg('<path d="M13.2 2.5 5.8 13.1h5.4l-1.1 8.4 7.4-10.6h-5.4z"/>', true),
+  note: svg('<path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>'),
+  play: svg('<path d="M7 4.5v15l13-7.5z"/>', true),
+  pause: svg('<rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/>', true),
+  prev: svg('<path d="M11.5 6v12L3 12zM21 6v12l-8.5-6z"/>', true),
+  next: svg('<path d="M12.5 6v12L21 12zM3 6v12l8.5-6z"/>', true),
+  quote: svg('<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-4 3.5V17H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8.5 9.5h2v3l-1 1M13.5 9.5h2v3l-1 1"/>'),
+  left: svg('<path d="m14.5 6.5-5.5 5.5 5.5 5.5"/>'),
+  right: svg('<path d="m9.5 6.5 5.5 5.5-5.5 5.5"/>'),
+  stopwatch: svg('<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 2.5h5M12 2.5v3.5M18.5 6.5l1.5-1.5"/>'),
+  reset: svg('<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/>'),
+  coffee: svg('<path d="M4 9h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5v2.5M12 3.5v2.5"/>'),
+  target: svg('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="m12 12 7-7M16 5h3v3"/>'),
+  drop: svg('<path d="M12 2.8s6.5 7.1 6.5 11.7a6.5 6.5 0 0 1-13 0C5.5 9.9 12 2.8 12 2.8z"/>', true),
+  bell: svg('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>', true),
+  sliders: svg('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'),
+  tray: svg('<path d="M3.5 13.5 6 6.5h12l2.5 7v5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z" fill="currentColor" stroke="none"/><path d="M3.5 13.5H9a3 3 0 0 0 6 0h5.5" stroke="#000"/><path d="M12 1.5v7M9 5.5l3 3 3-3"/>'),
+  plusCircle: svg('<circle cx="12" cy="12" r="10" fill="currentColor" stroke="none"/><path d="M12 7.5v9M7.5 12h9" stroke="#000"/>'),
+  pencil: svg('<path d="M4 20h4l11-11-4-4L4 16z"/><path d="M3 22h18" stroke-width="1.6"/>'),
+  checklist: svg('<rect x="3" y="3" width="18" height="18" rx="4" fill="currentColor" stroke="none"/><path d="m7 9 1.5 1.5L11 8M7 15l1.5 1.5L11 14M13.5 9.5H17M13.5 15.5H17" stroke="#1c1c1c"/>'),
+  check: svg('<path d="m6 12.5 4 4 8-9"/>'),
+  speaker: svg('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
+  mute: svg('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>'),
+  caps: svg('<path d="M12 4 4.5 12H9v5h6v-5h4.5z"/><path d="M9 20.5h6"/>'),
+  trash: svg('<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>'),
+  clock: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+  file: svg('<path d="M6 2.5h8l4.5 4.5V20a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 20V4A1.5 1.5 0 0 1 6 2.5z"/><path d="M14 2.5V7h4.5"/>'),
+  folder: svg('<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.5l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/>'),
+  x: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
+  halo: svg('<circle cx="12" cy="12" r="7.5"/>'),
+};

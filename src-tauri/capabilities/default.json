@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Halo notch penceresi icin gereken izinler.",
+  "windows": ["main"],
+  "permissions": ["core:default", "core:window:allow-set-ignore-cursor-events"]
+}

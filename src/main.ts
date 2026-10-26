@@ -1,0 +1,34 @@
+import "./styles.css";
+import { app, boot } from "./app";
+import { Notch } from "./notch";
+import { aboutLayer } from "./views/about";
+import { bubbleLayer, hudLayer, tickerLayer } from "./views/compact";
+import { Header } from "./views/header";
+import { lyricsLayer, musicView } from "./views/music";
+import { panelLayer } from "./views/panel";
+import { pomoView } from "./views/pomo";
+import { shelfView } from "./views/shelf";
+import { todoView } from "./views/todo";
+import { waterReminder, waterView } from "./views/water";
+
+async function main(): Promise<void> {
+  await boot();
+  const root = document.getElementById("stage") as HTMLElement;
+  const n = new Notch(root);
+  const clip = root.querySelector("#clip") as HTMLElement;
+
+  // Sekme sirasi Nusa ile ayni: Muzik, Pomodoro, Water, Shelf, Todo.
+  const views = [musicView(n), pomoView(), waterView(), shelfView(n, () => (app.settings.tab = 3)), todoView(n)];
+  n.add(tickerLayer());
+  n.add(bubbleLayer());
+  n.add(hudLayer());
+  n.add(panelLayer(views));
+  n.add(lyricsLayer(n));
+  n.add(aboutLayer());
+  const header = new Header(clip);
+  n.onFrame((dt, x) => header.frame(dt, x));
+  window.addEventListener("halo-water-due", waterReminder);
+  n.start();
+}
+
+main();

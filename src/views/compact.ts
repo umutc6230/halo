@@ -1,0 +1,129 @@
+// Kapali haller: soz seridi (300x34), bildirim balonu (310x60), HUD (320x36).
+import { app, dismiss, mediaPos, watch, type Notice } from "../app";
+import { St } from "../geometry";
+import { I } from "../icons";
+import { lineAt } from "../logic";
+import { layer, type Layer } from "../notch";
+import { PRESET, spring, step } from "../spring";
+import { S } from "../strings";
+import { center, dominant, el, pos } from "./dom";
+
+// ---------- soz seridi ----------
+export function tickerLayer(): Layer {
+  const L = layer("ticker", 300, 34, (n) => n.st === St.Ticker);
+  const glow = el("div", "glow");
+  const icon = center(el("i", "tk-icon", I.note), 24, 17, 16, 16);
+  const lane = pos(el("div", "tk-lane"), 40, 0, 248, 34);
+  const a = el("div", "tk-line");
+  const b = el("div", "tk-line");
+  lane.append(a, b);
+  L.el.append(glow, icon, lane);
+  let cur = a;
+  let old = b;
+  let idx = -2;
+  const enter = spring(0, ...PRESET.slide); // 1 -> 0: yeni satir asagidan gelir
+  const leave = spring(1, ...PRESET.fade);
+
+  watch("media", async () => {
+    if (app.media.art) glow.style.setProperty("--g", await dominant(app.media.art));
+  });
+  const text = (): string => {
+    if (app.lyricsState === "ok") {
+      const i = lineAt(app.lyrics, mediaPos() + 0.25);
+      return i >= 0 ? app.lyrics[i].text : "♪";
+    }
+    return [app.media.title, app.media.artist].filter(Boolean).join(" - ");
+  };
+  L.frame = (dt) => {
+    const i = app.lyricsState === "ok" ? lineAt(app.lyrics, mediaPos() + 0.25) : -1;
+    if (i !== idx || cur.textContent === "") {
+      idx = i;
+      const t = text();
+      if (t !== cur.textContent) {
+        [cur, old] = [old, cur];
+        cur.textContent = t;
+        enter.x = 1;
+        enter.v = 0;
+        leave.x = 1;
+        leave.v = 0;
+      }
+    }
+    step(enter, 0, dt, true);
+    step(leave, 0, dt, true);
+    cur.style.transform = `translateY(${(enter.x * 9).toFixed(2)}px)`;
+    cur.style.opacity = (1 - enter.x).toFixed(3);
+    old.style.transform = `translateY(${(-(1 - leave.x) * 9).toFixed(2)}px)`;
+    old.style.opacity = (leave.x * 0.85).toFixed(3);
+  };
+  return L;
+}
+
+// ---------- bildirim balonu ----------
+export function bubbleLayer(): Layer {
+  const L = layer("bubble", 310, 60, (n) => n.st === St.Bubble);
+  const ring = center(el("div", "bb-ring"), 34.4, 30.4, 38, 38);
+  const title = pos(el("div", "bb-title"), 69.6, 13, 104);
+  const sub = pos(el("div", "bb-sub"), 69.6, 33, 104);
+  const btns = pos(el("div", "bb-btns"), 168, 16, 134, 30);
+  L.el.append(ring, title, sub, btns);
+  let shown: Notice | null = null;
+  let left = 0;
+
+  const render = () => {
+    const n = app.notices[app.notices.length - 1] ?? null;
+    if (n === shown) return;
+    shown = n;
+    if (!n) return;
+    left = n.ttl;
+    ring.style.setProperty("--c", n.color);
+    ring.innerHTML = (I as Record<string, string>)[n.icon] ?? I.bell;
+    title.textContent = n.title;
+    sub.textContent = n.sub;
+    btns.replaceChildren(
+      ...n.actions.map((a) => {
+        const b = el("button", a.primary ? "pill primary" : "pill");
+        b.textContent = a.label;
+        b.style.setProperty("--c", n.color);
+        b.onclick = (e) => {
+          e.stopPropagation();
+          a.run();
+        };
+        return b;
+      }),
+    );
+  };
+  watch("notice", render);
+  L.frame = (dt, n) => {
+    if (!shown || shown.ttl <= 0) return;
+    if (n.hover && n.st === St.Bubble) return; // ustundeyken sure durur
+    left -= dt;
+    if (left <= 0) dismiss(shown.key);
+  };
+  return L;
+}
+
+// ---------- HUD ----------
+export function hudLayer(): Layer {
+  const L = layer("hud", 320, 36, (n) => n.st === St.Hud);
+  const icon = center(el("i", "hud-icon"), 24, 18, 18, 18);
+  const bar = pos(el("div", "hud-bar"), 50, 15.5, 246, 5);
+  const fill = el("div", "fill");
+  bar.append(fill);
+  const label = pos(el("div", "hud-label"), 50, 9, 160);
+  const state = pos(el("div", "hud-state"), 196, 9, 100);
+  L.el.append(icon, bar, label, state);
+  const lvl = spring(0, ...PRESET.slide);
+  watch("hud", () => {
+    const vol = app.hud?.kind === "volume";
+    bar.style.display = vol ? "" : "none";
+    label.style.display = state.style.display = vol ? "none" : "";
+    icon.innerHTML = vol ? (app.volume.muted || app.volume.level < 0.005 ? I.mute : I.speaker) : I.caps;
+    label.textContent = S.capsLock;
+    state.textContent = app.caps ? S.on : S.off;
+  });
+  L.frame = (dt) => {
+    step(lvl, app.volume.muted ? 0 : app.volume.level, dt);
+    fill.style.width = `${(Math.min(Math.max(lvl.x, 0), 1) * 100).toFixed(2)}%`;
+  };
+  return L;
+}

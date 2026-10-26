@@ -1,0 +1,138 @@
+//! Pil/sarj, ses seviyesi ve Caps Lock durumu.
+//!
+//! Nusa bunlar icin dusuk seviyeli klavye hook'u kurar; Halo hook kurmaz, degerleri
+//! kisa araliklarla yoklar. Boylece tus disi ses degisiklikleri (ses karisticisi,
+//! kulaklik dugmesi) de HUD'u tetikler ve hicbir tus basisi okunmaz.
+
+use std::thread;
+use std::time::Duration;
+
+use serde::Serialize;
+use tauri::{AppHandle, Emitter};
+
+#[derive(Serialize, Clone, Copy, PartialEq, Debug)]
+pub struct Battery {
+    pub percent: u8,
+    pub charging: bool,
+    pub has_battery: bool,
+}
+
+#[derive(Serialize, Clone, Copy, PartialEq, Debug)]
+pub struct Volume {
+    pub level: f32,
+    pub muted: bool,
+}
+
+pub fn start(app: AppHandle) {
+    thread::spawn(move || {
+        let mut audio = platform::Audio::new();
+        let (mut caps, mut vol, mut bat) = (None, None, None);
+        let mut tick: u32 = 0;
+        loop {
+            if crate::take_resync(2) {
+                caps = None;
+                vol = None;
+                bat = None;
+                tick = 0;
+            }
+            let c = platform::caps_lock();
+            if caps != Some(c) {
+                let _ = app.emit("halo://caps", c);
+                caps = Some(c);
+            }
+            if tick % 50 == 0 {
+                // Varsayilan ses cihazi degismis olabilir (kulaklik takildi vb.).
+                audio = platform::Audio::new();
+            }
+            if let Some(v) = audio.as_ref().and_then(|a| a.read()) {
+                // Kucuk float titresimleri HUD acmasin.
+                let changed = vol.map_or(true, |p: Volume| (p.level - v.level).abs() > 0.004 || p.muted != v.muted);
+                if changed {
+                    let _ = app.emit("halo://volume", v);
+                    vol = Some(v);
+                }
+            }
+            if tick % 20 == 0 {
+                let b = platform::battery();
+                if bat != Some(b) {
+                    let _ = app.emit("halo://battery", b);
+                    bat = Some(b);
+                }
+            }
+            tick = tick.wrapping_add(1);
+            thread::sleep(Duration::from_millis(100));
+        }
+    });
+}
+
+#[cfg(windows)]
+mod platform {
+    use super::{Battery, Volume};
+    use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
+    use windows::Win32::Media::Audio::{eConsole, eRender, IMMDeviceEnumerator, MMDeviceEnumerator};
+    use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED};
+    use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CAPITAL};
+
+    pub fn caps_lock() -> bool {
+        unsafe { GetKeyState(VK_CAPITAL.0 as i32) & 1 == 1 }
+    }
+
+    pub fn battery() -> Battery {
+        let mut s = SYSTEM_POWER_STATUS::default();
+        unsafe {
+            if GetSystemPowerStatus(&mut s).is_err() {
+                return Battery { percent: 100, charging: false, has_battery: false };
+            }
+        }
+        // BatteryFlag 128: pil yok; BatteryLifePercent 255: bilinmiyor.
+        let has_battery = s.BatteryFlag != 128 && s.BatteryLifePercent != 255;
+        Battery {
+            percent: if s.BatteryLifePercent == 255 { 100 } else { s.BatteryLifePercent.min(100) },
+            charging: s.ACLineStatus == 1,
+            has_battery,
+        }
+    }
+
+    pub struct Audio(IAudioEndpointVolume);
+
+    impl Audio {
+        pub fn new() -> Option<Self> {
+            unsafe {
+                let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+                let en: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
+                let dev = en.GetDefaultAudioEndpoint(eRender, eConsole).ok()?;
+                let vol: IAudioEndpointVolume = dev.Activate(CLSCTX_ALL, None).ok()?;
+                Some(Audio(vol))
+            }
+        }
+
+        pub fn read(&self) -> Option<Volume> {
+            unsafe {
+                let level = self.0.GetMasterVolumeLevelScalar().ok()?;
+                let muted = self.0.GetMute().ok()?.as_bool();
+                Some(Volume { level, muted })
+            }
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod platform {
+    use super::{Battery, Volume};
+    pub fn caps_lock() -> bool {
+        false
+    }
+    pub fn battery() -> Battery {
+        Battery { percent: 100, charging: false, has_battery: false }
+    }
+    pub struct Audio;
+    impl Audio {
+        pub fn new() -> Option<Self> {
+            None
+        }
+        pub fn read(&self) -> Option<Volume> {
+            None
+        }
+    }
+}
