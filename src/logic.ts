@@ -144,3 +144,110 @@ export function lineAt(lines: LyricLine[], t: number): number {
   }
   return ans;
 }
+
+// ---------- Maskot (nusa.exe FUN_1400015ee, FUN_14002c375, FUN_1400394a7) ----------
+// m: 0 gizli, 1 etrafa bakiniyor, 2 uyuyor, 3 uyandi (sana bakip el salliyor).
+export interface Mascot {
+  m: 0 | 1 | 2 | 3;
+  T: number; // moddaki sure (sn)
+  blinkT: number; // sonraki goz kirpmaya kalan (sn)
+  phase: number; // kirpma ilerlemesi 0..1; -1: kirpmiyor
+  rng: number;
+  lookX: number; // uyaninca imlece bakis hedefi
+  lookY: number;
+}
+
+export const PET_IDLE_SEC = 15;
+
+export function mascotNew(seed = 12345): Mascot {
+  return { m: 0, T: 0, blinkT: 2, phase: -1, rng: seed >>> 0, lookX: 0, lookY: 0 };
+}
+
+/** Nusa'nin LCG'si: x = x*0x41c64e6d + 0x3039; ((x>>8)&0xffff)/65535. */
+function rnd(s: Mascot): number {
+  s.rng = (Math.imul(s.rng, 0x41c64e6d) + 0x3039) >>> 0;
+  return ((s.rng >>> 8) & 0xffff) / 65535;
+}
+
+/** Imlecin notch merkezine gore konumundan bakis yonu (px birimi). */
+export function lookAt(dx: number, dy: number): [number, number] {
+  return [Math.min(Math.max(dx / 60, -3.5), 3.5), Math.min(Math.max(dy / 80, -1), 2)];
+}
+
+/** Kullanici dokundu: bakinan/uyuyan maskot uyanir. true: goz acilma tekmesi uygulanmali. */
+export function mascotWake(s: Mascot, dx: number, dy: number): boolean {
+  if (s.m !== 1 && s.m !== 2) return false;
+  [s.lookX, s.lookY] = lookAt(dx, dy);
+  s.m = 3;
+  s.T = 0;
+  s.blinkT = 3.6;
+  s.phase = -1;
+  return true;
+}
+
+/** Bir kare ilerletir. can: maskot gosterilebilir mi; idle: son girdiden beri sn. true: yeni belirdi. */
+export function mascotStep(s: Mascot, dt: number, can: boolean, idle: number): boolean {
+  if (!can) {
+    s.m = 0;
+    s.T = 0;
+    return false;
+  }
+  s.T += dt;
+  let appeared = false;
+  if (s.m === 0 && idle >= PET_IDLE_SEC) {
+    s.m = 1;
+    s.T = 0;
+    appeared = true;
+  } else if (s.m === 1 && s.T > 5.5) {
+    s.m = 2;
+    s.T = 0;
+  } else if (s.m === 3 && s.T > 5.2) {
+    s.m = 0;
+    s.T = 0;
+  }
+  if (s.m === 1 || s.m === 3) {
+    const slow = s.m === 1;
+    s.blinkT -= dt;
+    if (s.blinkT <= 0 || s.phase >= 0) {
+      s.phase = Math.max(s.phase, 0) + dt / (slow ? 0.32 : 0.15);
+      if (s.phase >= 1) {
+        s.phase = -1;
+        s.blinkT = slow ? 1.4 + rnd(s) * 1.2 : 1.8 + rnd(s) * 2.5;
+      }
+    }
+  } else s.phase = -1;
+  return appeared;
+}
+
+export interface MascotTarget {
+  vis: number;
+  lookX: number;
+  lookY: number;
+  scale: number; // goz acikligi
+  smile: number; // ^ ^ gozler
+  wave: number; // el sallama
+  alpha: number; // moda gore opaklik carpani
+}
+
+export function mascotTarget(s: Mascot): MascotTarget {
+  const t = s.T;
+  switch (s.m) {
+    case 1:
+      return { vis: 1, lookX: 3.5 * Math.sin(1.1 * t), lookY: 0.6, scale: 1 + 0.05 * Math.sin(0.8 * t), smile: 0, wave: 0, alpha: 0.75 + 0.12 * Math.sin(1.5 * t) };
+    case 2:
+      return { vis: 1, lookX: 0, lookY: 1.2, scale: 0.12, smile: 0, wave: 0, alpha: 0.5 };
+    case 3:
+      return {
+        vis: 1, lookX: s.lookX, lookY: s.lookY, scale: 1,
+        smile: t > 0.3 && t < 3.2 ? 1 : 0, wave: t > 0.4 && t < 2.9 ? 1 : 0,
+        alpha: Math.min(1, 0.85 + 0.15 * Math.sin(4 * t)),
+      };
+    default:
+      return { vis: 0, lookX: 0, lookY: 0, scale: 1.15, smile: 0, wave: 0, alpha: 0.7 };
+  }
+}
+
+/** Goz kirpma: dikey olcek carpani. */
+export function blinkFactor(s: Mascot): number {
+  return s.phase >= 0 ? 1 - 0.9 * Math.sin(Math.PI * s.phase) : 1;
+}

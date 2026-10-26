@@ -29,6 +29,7 @@ export class Notch {
   keepOpen = false; // metin girisi vb.
   layers: Layer[] = [];
   open = 0; // 0 kapali .. 1 panel (sekil t degeri)
+  mascotVis = 0; // maskot gorunurken kapsuldeki saat/sarj soner
   left = CX - 75;
   hNow = 30;
   private path: SVGPathElement;

@@ -5,6 +5,7 @@ import { Notch } from "./notch";
 import { aboutLayer } from "./views/about";
 import { bubbleLayer, hudLayer, tickerLayer } from "./views/compact";
 import { Header } from "./views/header";
+import { MascotView } from "./views/mascot";
 import { lyricsLayer, musicView } from "./views/music";
 import { panelLayer } from "./views/panel";
 import { pomoView } from "./views/pomo";
@@ -27,7 +28,11 @@ async function main(): Promise<void> {
   n.add(lyricsLayer(n));
   n.add(aboutLayer());
   const header = new Header(clip);
-  n.onFrame((dt, x) => header.frame(dt, x));
+  const mascot = new MascotView(clip, n);
+  n.onFrame((dt, x) => {
+    mascot.frame(dt);
+    header.frame(dt, x);
+  });
   window.addEventListener("halo-water-due", waterReminder);
   if (import.meta.env.DEV) {
     // Test: tiklamalarin hangi ogeye dustugunu terminale yaz.

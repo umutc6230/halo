@@ -17,7 +17,7 @@ Ekranin ust ortasinda yasayan, Nusa'nin gorunum ve hareketini birebir tasiyan ki
 - [x] Kapali haller: saat+sarj, pomodoro kuresi, soz seridi, cizgi; HUD ses/Caps; bildirim balonu
 - [x] Tepsi: Windows ile baslat, Minimal, Dil TR/EN, Hakkinda (urun sahibi atfi), Cikis
 - [ ] Gorsel ince ayar turu (kalan sekmeler, soz paneli, HUD, bildirim) + 60 fps olcumu
-- [ ] Maskot (Nusa'da sarj takili degilken; gorsel referans yok)
+- [x] Maskot: 15 sn hareketsizlikte iki goz, bakinma, uyku + "z", dokununca ^ ^ ve el sallama (Ghidra: FUN_1400015ee/14002c375/1400394a7/140038f0f)
 - [ ] Asama 2: AI sohbet (OpenRouter) + ses (OpenAI STT/TTS)
 - [ ] Asama 3: PC komutlari + ekrani gorme
 
@@ -30,6 +30,7 @@ Nusa incelendi (temiz), Ghidra ile hareket sabitleri cikarildi, 60 fps video ile
 3. Kullanici yan yana test eder; geri bildirime gore ince ayar.
 
 ## Acik sorunlar
+- Maskot: goz dolgu rengi (beyaz), el sallama hizi, "z" punto ve maskot yaylarinin k/c degerleri koddan tam cikarilamadi; makul degerler kullanildi, Nusa ile yan yana dogrulanmali.
 - Raf'tan disari surukleme yok; bildirim sesi yok; Bluetooth balonu yok.
 - Tam ekran kurali Nusa'nin gozlenen davranisina gore tahmin; kullanici dogrulamali.
 

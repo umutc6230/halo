@@ -61,6 +61,7 @@ export interface Notice {
 
 export interface Settings {
   minimal: boolean;
+  pet: boolean; // maskot
   lang: Lang;
   tab: number;
 }
@@ -93,7 +94,8 @@ export const app = {
   todo: [] as Task[],
   shelf: [] as ShelfItem[],
   notices: [] as Notice[],
-  settings: { minimal: false, lang: "tr", tab: 0 } as Settings,
+  settings: { minimal: false, pet: true, lang: "tr", tab: 0 } as Settings,
+  cursor: { x: -1000, y: -1000 }, // pencereye gore imlec (maskot bakisi icin)
 };
 
 /** Calan medyanin su anki konumu (Rust 500 ms'de bir gonderir; arada tahmin edilir). */
@@ -135,7 +137,7 @@ export function setTab(i: number): void {
 
 function applyLang(): void {
   setLang(app.settings.lang);
-  call("tray_sync", { minimal: app.settings.minimal, lang: app.settings.lang });
+  call("tray_sync", { minimal: app.settings.minimal, pet: app.settings.pet, lang: app.settings.lang });
   emit("settings");
 }
 
@@ -183,6 +185,8 @@ export async function boot(): Promise<void> {
     if (first.caps) return void (first.caps = false);
     showHud("caps");
   }));
+  ready.push(on<null>("halo://input", () => window.dispatchEvent(new Event("halo-input"))));
+  ready.push(on<{ x: number; y: number }>("halo://cursor", (c) => (app.cursor = c)));
   ready.push(on<boolean>("halo://fullscreen", (f) => {
     app.fullscreen = f;
     emit("fullscreen");
@@ -196,6 +200,12 @@ export async function boot(): Promise<void> {
       app.settings.lang = app.settings.lang === "tr" ? "en" : "tr";
       save.settings();
       applyLang();
+    } else if (id === "pet") {
+      app.settings.pet = !app.settings.pet;
+      save.settings();
+      applyLang();
+    } else if (id === "test-pet") {
+      window.dispatchEvent(new Event("halo-test-pet"));
     } else if (id === "test-notice") {
       window.dispatchEvent(new Event("halo-water-due"));
     } else if (id === "about") {

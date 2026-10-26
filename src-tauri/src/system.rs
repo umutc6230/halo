@@ -27,6 +27,7 @@ pub fn start(app: AppHandle) {
     thread::spawn(move || {
         let mut audio = platform::Audio::new();
         let (mut caps, mut vol, mut bat) = (None, None, None);
+        let mut last_input = platform::last_input();
         let mut tick: u32 = 0;
         loop {
             if crate::take_resync(2) {
@@ -34,6 +35,12 @@ pub fn start(app: AppHandle) {
                 vol = None;
                 bat = None;
                 tick = 0;
+            }
+            // Kullanici etkinligi (maskot 15 sn hareketsizlikte belirir, dokununca uyanir).
+            let li = platform::last_input();
+            if li != last_input {
+                let _ = app.emit("halo://input", ());
+                last_input = li;
             }
             let c = platform::caps_lock();
             if caps != Some(c) {
@@ -72,7 +79,16 @@ mod platform {
     use windows::Win32::Media::Audio::{eConsole, eRender, IMMDeviceEnumerator, MMDeviceEnumerator};
     use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED};
     use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
-    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CAPITAL};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, GetLastInputInfo, LASTINPUTINFO, VK_CAPITAL};
+
+    /// Son klavye/fare girdisinin tick zamani (yalnizca degisimi onemli).
+    pub fn last_input() -> u32 {
+        let mut li = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+        unsafe {
+            let _ = GetLastInputInfo(&mut li);
+        }
+        li.dwTime
+    }
 
     pub fn caps_lock() -> bool {
         unsafe { GetKeyState(VK_CAPITAL.0 as i32) & 1 == 1 }
@@ -122,6 +138,9 @@ mod platform {
     use super::{Battery, Volume};
     pub fn caps_lock() -> bool {
         false
+    }
+    pub fn last_input() -> u32 {
+        0
     }
     pub fn battery() -> Battery {
         Battery { percent: 100, charging: false, has_battery: false }
