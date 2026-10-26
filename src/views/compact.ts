@@ -125,11 +125,12 @@ export function bubbleLayer(): Layer {
     if ((shown.style ?? "ripple") === "ripple") {
       rips.forEach((c, i) => {
         const ph = T - RIP_OFFSET - i * RIP_GAP;
-        if (ph < 0) return c.setAttribute("opacity", "0");
+        if (ph < 0) return void (c.style.opacity = "0");
         const f = (ph % RIP_PERIOD) / RIP_PERIOD;
         const e = 1 - (1 - f) ** 3;
         c.setAttribute("r", (14 + 15 * e).toFixed(2));
-        c.setAttribute("opacity", ((1 - e) * 0.8).toFixed(3));
+        // CSS opacity, SVG niteligini ezer: stil olarak verilmeli.
+        c.style.opacity = ((1 - e) * 0.8).toFixed(3);
       });
       const ring = T % RIP_PERIOD;
       const ang = ring < 0.6 ? 14 * Math.sin((ring / 0.6) * Math.PI * 3) * (1 - ring / 0.6) : 0;

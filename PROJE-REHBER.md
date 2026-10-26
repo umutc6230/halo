@@ -41,10 +41,8 @@
 
 ## Asistan (nanobot)
 
-- Kurulum: `%LOCALAPPDATA%\halo
-anobot-venv` (nanobot-ai 0.3.5 wheel, hash PyPI ile ayni, `--only-binary`); `aiohttp` API icin ayrica.
-- Ayar: `%APPDATA%\halo
-anobot\config.json` (OpenRouter `${HALO_OPENROUTER_KEY}`, API `127.0.0.1:8900` + `${HALO_NANOBOT_KEY}`, `tools.exec.enable=false`, `restrictToWorkspace`, `disabledSkills: clawhub, update-setup, skill-creator, tmux, github`).
+- Kurulum: `%LOCALAPPDATA%\halo\nanobot-venv` (nanobot-ai 0.3.5 wheel, hash PyPI ile ayni, `--only-binary`); `aiohttp` API icin ayrica.
+- Ayar: `%APPDATA%\halo\nanobot\config.json` (OpenRouter `${HALO_OPENROUTER_KEY}`, API `127.0.0.1:8900` + `${HALO_NANOBOT_KEY}`, `tools.exec.enable=false`, `restrictToWorkspace`, `disabledSkills: clawhub, update-setup, skill-creator, tmux, github`).
 - Halo (`assistant.rs`) nanobot'u gorunmez baslatir/kapatir; anahtarlari yalniz alt surece verir; `api.key` bir kez uretilir.
 - Taranmis PDF (`/Font` yok): `Windows.Data.Pdf` ile ilk 10 sayfa PNG'ye cevrilip gorsel modele gider.
 - Guvenlik tarama raporu (2026-10-26): telemetri/sizinti/eval yok; riskli: clawhub (npx --yes ...@latest), exec (Windows'ta sandbox yok) -> kapatildi.
