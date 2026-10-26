@@ -41,12 +41,10 @@
 
 ## Asistan (nanobot gateway)
 
-- Kurulum: `%LOCALAPPDATA%\halo
-anobot-venv` (nanobot-ai 0.3.5 wheel, hash PyPI ile ayni, `--only-binary`); `aiohttp` ayrica.
+- Kurulum: `%LOCALAPPDATA%\halo\nanobot-venv` (nanobot-ai 0.3.5 wheel, hash PyPI ile ayni, `--only-binary`); `aiohttp` ayrica.
 - Halo surec olarak `python -m nanobot gateway --foreground` calistirir (eski `serve` modunda cron yoktu). Surec bir Windows is nesnesine baglanir: Halo kapaninca/cokunce nanobot da kapanir.
 - Portlar: saglik `127.0.0.1:8900/health`, WebSocket `127.0.0.1:8901` (client_id `halo`, `allowFrom: ["halo"]`).
-- Ayar `%APPDATA%\halo
-anobot\config.json`: Halo her acilista yonettigi alanlari yazar (`managed_config`), kullanicinin ekledikleri (ornegin e-posta kanali) korunur. Zorunlu: `tools.exec.enable=false`, `tools.cliApps.enable=false`, `restrictToWorkspace`, `api` blogu silinir.
+- Ayar `%APPDATA%\halo\nanobot\config.json`: Halo her acilista yonettigi alanlari yazar (`managed_config`), kullanicinin ekledikleri (ornegin e-posta kanali) korunur. Zorunlu: `tools.exec.enable=false`, `tools.cliApps.enable=false`, `restrictToWorkspace`, `api` blogu silinir.
 - Model degisikligi config'e yazilir; nanobot dosyayi izler, sonraki turda gecerli (yeniden baslatma yok). Anahtar degisince gateway yeniden baslatilir (anahtar ortam degiskeninden okunur).
 - Kimlik: `api.key` (yerel statik token) -> `GET /webui/bootstrap` ile kisa omurlu `token` (webui yetkili WS) + `api_token` (HTTP okuma). Gorev listesi HTTP `GET /api/webui/automations`; sil/durdur/calistir yalnizca WS `webui_request` (`automation.delete|enable|disable|run`, payload `{id}`) ile, cevap `webui_response`.
 - Sohbet: sabit `chat.id` (`halo-<hex>`), `attach` + `message`. Delta olaylari tur kimligi tasimaz; `goal_status: running` tasir (cron turlari `cron:<id>:...`). Cron cevabi Halo'da bildirim + sohbet satiri olur.
