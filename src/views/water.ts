@@ -15,7 +15,7 @@ export function doDrink(): void {
   emit("water");
   if (refill) {
     notify({
-      key: "refill", icon: "drop", color: BLUE, title: S.timeToRefill, sub: S.bottleEmpty,
+      key: "refill", icon: "drop", color: BLUE, light: "#66D8FC", title: S.timeToRefill, sub: S.bottleEmpty,
       actions: [{ label: S.ok, primary: true, run: () => dismiss("refill") }], ttl: 8,
     });
   }
@@ -24,7 +24,7 @@ export function doDrink(): void {
 export function waterReminder(): void {
   const plan = waterPlan(app.waterCfg);
   notify({
-    key: "water", icon: "drop", color: BLUE, title: S.timeToDrink, sub: `${S.stayHydrated} · ${plan.sip} ml`,
+    key: "water", icon: "drop", color: BLUE, light: "#66D8FC", title: S.timeToDrink, sub: `${S.stayHydrated} · ${plan.sip} ml`,
     actions: [
       {
         label: S.snooze,

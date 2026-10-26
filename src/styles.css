@@ -439,21 +439,21 @@ svg {
 /* ---------- bildirim ---------- */
 .bb-ring {
   --c: var(--blue);
+  --l: var(--c);
   border-radius: 50%;
-  border: 2px solid color-mix(in srgb, var(--c) 35%, transparent);
-  box-shadow: inset 0 0 0 4px #000, inset 0 0 0 6px color-mix(in srgb, var(--c) 18%, transparent);
+  border: 2px solid color-mix(in srgb, var(--c) 28%, #000);
   display: grid;
   place-items: center;
-  color: var(--c);
+  color: var(--l);
   box-sizing: border-box;
 }
 .bb-ring svg {
-  width: 17px;
-  height: 17px;
+  width: 24px;
+  height: 24px;
 }
 .bb-title {
-  font-size: 14.5px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -479,8 +479,8 @@ svg {
   background: #262626;
 }
 .bb-btns .pill.primary {
-  background: color-mix(in srgb, var(--c) 30%, #000);
-  color: color-mix(in srgb, var(--c) 55%, #fff);
+  background: color-mix(in srgb, var(--c) 45%, #000);
+  color: var(--l);
 }
 
 /* ---------- HUD ---------- */

@@ -83,7 +83,10 @@ pub fn start(app: AppHandle) {
             let hit = *state.hit.lock().unwrap_or_else(|e| e.into_inner());
             let inside = state.force_interactive.load(Ordering::Relaxed) || hit.contains(rel.x, rel.y);
             if inside != interactive {
-                let _ = window.set_ignore_cursor_events(!inside);
+                let r = window.set_ignore_cursor_events(!inside);
+                #[cfg(debug_assertions)]
+                println!("[win] interactive={inside} cur=({},{}) hit={:?} sonuc={:?}", rel.x, rel.y, hit, r.is_ok());
+                let _ = r;
                 interactive = inside;
             }
             if crate::take_resync(1) {

@@ -52,6 +52,7 @@ export interface Notice {
   key: string;
   icon: string;
   color: string; // vurgu rengi
+  light?: string; // ikon ve birincil buton yazisi (yoksa vurgu rengi)
   title: string;
   sub: string;
   actions: { label: string; primary?: boolean; run: () => void }[];

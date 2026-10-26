@@ -86,8 +86,10 @@ export function panelLayer(views: View[]): Layer {
       }
       v.el.style.transform = `translateX(${x.toFixed(2)}px)`;
       v.el.style.opacity = a.toFixed(3);
-      v.el.style.visibility = a < 0.01 ? "hidden" : "visible";
-      v.el.style.pointerEvents = i === cur ? "auto" : "none";
+      // "visible"/"auto" yazilmaz: cocuk ogede bu degerler gizli panel katmanini ezip
+      // gorunmez sekmeyi tiklanabilir birakir (bildirim butonlarinin onune gecer).
+      v.el.style.visibility = a < 0.01 ? "hidden" : "";
+      v.el.style.pointerEvents = i === cur ? "" : "none";
     });
     title.style.opacity = (1 - 0.5 * k).toFixed(3);
     dotEls.forEach((d, i) => d.classList.toggle("on", i === cur));

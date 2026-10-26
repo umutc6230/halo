@@ -1,5 +1,6 @@
 import "./styles.css";
 import { app, boot } from "./app";
+import { call } from "./ipc";
 import { Notch } from "./notch";
 import { aboutLayer } from "./views/about";
 import { bubbleLayer, hudLayer, tickerLayer } from "./views/compact";
@@ -28,6 +29,13 @@ async function main(): Promise<void> {
   const header = new Header(clip);
   n.onFrame((dt, x) => header.frame(dt, x));
   window.addEventListener("halo-water-due", waterReminder);
+  if (import.meta.env.DEV) {
+    // Test: tiklamalarin hangi ogeye dustugunu terminale yaz.
+    document.addEventListener("pointerdown", (e) => {
+      const t = e.target as HTMLElement;
+      call("debug_log", { msg: `down ${e.clientX},${e.clientY} ${t.tagName}.${t.className}` });
+    }, true);
+  }
   n.start();
 }
 

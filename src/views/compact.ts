@@ -61,7 +61,7 @@ export function tickerLayer(): Layer {
 // ---------- bildirim balonu ----------
 export function bubbleLayer(): Layer {
   const L = layer("bubble", 310, 60, (n) => n.st === St.Bubble);
-  const ring = center(el("div", "bb-ring"), 34.4, 30.4, 38, 38);
+  const ring = center(el("div", "bb-ring"), 33.6, 30.4, 41, 41);
   const title = pos(el("div", "bb-title"), 69.6, 13, 104);
   const sub = pos(el("div", "bb-sub"), 69.6, 33, 104);
   const btns = pos(el("div", "bb-btns"), 168, 16, 134, 30);
@@ -76,6 +76,7 @@ export function bubbleLayer(): Layer {
     if (!n) return;
     left = n.ttl;
     ring.style.setProperty("--c", n.color);
+    ring.style.setProperty("--l", n.light ?? n.color);
     ring.innerHTML = (I as Record<string, string>)[n.icon] ?? I.bell;
     title.textContent = n.title;
     sub.textContent = n.sub;
@@ -84,6 +85,7 @@ export function bubbleLayer(): Layer {
         const b = el("button", a.primary ? "pill primary" : "pill");
         b.textContent = a.label;
         b.style.setProperty("--c", n.color);
+        b.style.setProperty("--l", n.light ?? n.color);
         b.onclick = (e) => {
           e.stopPropagation();
           a.run();
