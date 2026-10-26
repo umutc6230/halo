@@ -16,6 +16,8 @@ import {
 describe("su plani", () => {
   it("Nusa varsayilanlariyla ayni sonuc: 36 hatirlatma, 56 ml, 9/sise, 3 dolum", () => {
     expect(waterPlan(WATER_DEFAULT)).toEqual({ reminders: 36, sip: 56, perBottle: 9, refills: 3 });
+    // 30 dk aralik: 18 hatirlatma, yudum iki katina cikar.
+    expect(waterPlan({ ...WATER_DEFAULT, every: 30 })).toEqual({ reminders: 18, sip: 111, perBottle: 5, refills: 3 });
   });
 
   it("yudum saatlik diziye ve toplama eklenir, sise bitince dolum ister", () => {

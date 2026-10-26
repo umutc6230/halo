@@ -775,7 +775,7 @@ svg {
   width: 60%;
   border: 0;
   border-top: 1px solid #1d4266;
-  margin: 3px 0;
+  margin: 2px 0;
 }
 
 /* ---------- raf ---------- */
@@ -1224,4 +1224,16 @@ svg {
 }
 .as-msg.assistant {
   white-space: normal;
+}
+button.w-card {
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+.w-card .e {
+  color: var(--blue-l);
+}
+button.w-card:hover {
+  background: #123a63;
 }

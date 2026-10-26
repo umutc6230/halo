@@ -1,7 +1,7 @@
 // Water sekmesi: ana ekran (halka / saatlik grafik) ve ayarlar. Olculer: docs/nusa-ref/ekranlar/08-11.
 import { app, dismiss, emit, notify, save, watch } from "../app";
 import { I } from "../icons";
-import { drink, firstReminder, minuteOfDay, SNOOZE_MIN, waterPlan } from "../logic";
+import { drink, EVERY_CHOICES, firstReminder, minuteOfDay, SNOOZE_MIN, WATER_DEFAULT, waterPlan } from "../logic";
 import { play } from "../sound";
 import { S } from "../strings";
 import { arc, center, el, pos } from "./dom";
@@ -26,7 +26,7 @@ export function waterReminder(): void {
   play("water");
   const plan = waterPlan(app.waterCfg);
   notify({
-    key: "water", icon: "drop", color: BLUE, light: "#66D8FC", style: "ripple", title: S.timeToDrink, sub: `${S.stayHydrated} · ${plan.sip} ml`,
+    key: "water", icon: "drop", color: BLUE, light: "#66D8FC", style: "ripple", title: S.timeToDrink, sub: `${plan.sip} ${S.sipNow} · ${S.daily} ${(app.waterCfg.goal / 1000).toFixed(1)} L`,
     actions: [
       {
         label: S.snooze,
@@ -94,14 +94,16 @@ export function waterView(): View {
   [sP, eP].forEach((b) => (b.innerHTML = "+"));
   const startV = center(el("div", "w-val"), 123.5, 110.4, 44, 18), endV = center(el("div", "w-val"), 243.5, 110.4, 44, 18);
   const to = center(el("div", "w-small c"), 184, 110.4, 30, 14);
-  const card = pos(el("div", "w-card"), 305.6, 36.8, 92, 60.8);
+  const card = pos(el("button", "w-card"), 305.6, 36.8, 92, 64);
   const resetB = pos(el("button", "pill"), 305.6, 104.8, 92, 18);
   resetB.innerHTML = `<i>${I.trash}</i><span></span>`;
   set.append(back, setTitle, lBottle, lGoal, lHours, bMinus, bPlus, bottleV, bottleSub, ...goals, sM, sP, eM, eP, startV, endV, to, card, resetB);
 
   let inSettings = false;
-  setB.onclick = () => ((inSettings = true), paint());
-  back.onclick = () => ((inSettings = false), paint());
+  // Baslik panelde cizilir; sayfa degisince yeniden boyansin.
+  const page2 = (on: boolean) => ((inSettings = on), paint(), window.dispatchEvent(new Event("halo-title")));
+  setB.onclick = () => page2(true);
+  back.onclick = () => page2(false);
   drinkB.onclick = () => doDrink();
   toggle.onclick = () => ((app.waterCfg.on = !app.waterCfg.on), changed());
   const clampMin = (v: number) => Math.min(Math.max(v, 0), 24 * 60);
@@ -111,9 +113,14 @@ export function waterView(): View {
   sP.onclick = () => ((app.waterCfg.start = Math.min(clampMin(app.waterCfg.start + 30), app.waterCfg.end - 60)), changed());
   eM.onclick = () => ((app.waterCfg.end = Math.max(clampMin(app.waterCfg.end - 30), app.waterCfg.start + 60)), changed());
   eP.onclick = () => ((app.waterCfg.end = clampMin(app.waterCfg.end + 30)), changed());
+  card.onclick = () => {
+    const i = EVERY_CHOICES.indexOf(app.waterCfg.every);
+    app.waterCfg.every = EVERY_CHOICES[(i + 1) % EVERY_CHOICES.length];
+    changed();
+  };
+  // Ayar sayfasindaki Sifirla ayarlari varsayilana dondurur (bugunku icilen miktara dokunmaz).
   resetB.onclick = () => {
-    app.waterDay.taken = 0;
-    app.waterDay.hours = Array(24).fill(0);
+    app.waterCfg = { ...WATER_DEFAULT, on: app.waterCfg.on };
     changed();
   };
   function changed() {
@@ -162,7 +169,8 @@ export function waterView(): View {
     startV.textContent = hhmm(c.start);
     endV.textContent = hhmm(c.end);
     to.textContent = S.to;
-    card.innerHTML = `<b>${plan.reminders}</b><span>${S.reminders}</span><hr><span><b class="s">${plan.refills}</b> ${S.refills}</span>`;
+    card.innerHTML = `<b>${plan.reminders}</b><span>${S.reminders}</span><span class="e">${S.every} ${c.every} ${S.min}</span><hr><span><b class="s">${plan.refills}</b> ${S.refills}</span>`;
+    card.title = S.everyHint;
     (resetB.querySelector("span") as HTMLElement).textContent = S.reset;
   }
 
@@ -209,5 +217,5 @@ export function waterView(): View {
   watch("water", paint);
   watch("settings", paint);
   paint();
-  return { el: root, title: () => (inSettings ? [""] : [S.water[0] + " ", S.water[1], BLUE]), shown: () => ((inSettings = false), paint()) };
+  return { nav: () => !inSettings, el: root, title: () => (inSettings ? [""] : [S.water[0] + " ", S.water[1], BLUE]), shown: () => ((inSettings = false), paint()) };
 }

@@ -12,6 +12,8 @@ export interface View {
   title(): [string, string?, string?];
   shown?(): void;
   frame?(dt: number, n: Notch): void;
+  /** false: sekme oklari gizlenir (ornegin ayar sayfasi satirlarin ustune binmesin). */
+  nav?(): boolean;
 }
 
 const SLIDE = 32;
@@ -73,6 +75,7 @@ export function panelLayer(views: View[]): Layer {
   next.onclick = () => go(cur + 1, 1);
   watch("settings", paintTitle);
   watch("assistant", paintTitle);
+  window.addEventListener("halo-title", paintTitle);
   paintTitle();
   views[cur].shown?.();
 
@@ -97,6 +100,9 @@ export function panelLayer(views: View[]): Layer {
       v.el.style.pointerEvents = i === cur ? "" : "none";
     });
     title.style.opacity = (1 - 0.5 * k).toFixed(3);
+    const nav = views[cur].nav?.() !== false ? "" : "none";
+    prev.style.display = nav;
+    next.style.display = nav;
     dotEls.forEach((d, i) => d.classList.toggle("on", i === cur));
     views[cur].frame?.(dt, n);
   };

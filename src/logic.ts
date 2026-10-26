@@ -7,6 +7,7 @@ export interface WaterCfg {
   start: number; // gunun dakikasi
   end: number;
   on: boolean;
+  every: number; // hatirlatma araligi (dk)
 }
 
 export interface WaterDay {
@@ -16,13 +17,13 @@ export interface WaterDay {
   nextAt: number; // gunun dakikasi; -1: bugun yok
 }
 
-export const WATER_DEFAULT: WaterCfg = { bottle: 500, goal: 2000, start: 480, end: 1020, on: true };
-export const REMIND_EVERY = 15;
+export const WATER_DEFAULT: WaterCfg = { bottle: 500, goal: 2000, start: 480, end: 1020, on: true, every: 15 };
+export const EVERY_CHOICES = [15, 20, 30, 45, 60];
 export const SNOOZE_MIN = 5;
 
 /** Nusa: 08:00-17:00 / 2 L / 500 ml -> 36 hatirlatma, 56 ml, 9/sise, 3 dolum. */
 export function waterPlan(c: WaterCfg) {
-  const reminders = Math.max(1, Math.floor((c.end - c.start) / REMIND_EVERY));
+  const reminders = Math.max(1, Math.floor((c.end - c.start) / c.every));
   const sip = Math.round(c.goal / reminders);
   return {
     reminders,
@@ -46,7 +47,7 @@ export function freshDay(d: Date, c: WaterCfg): WaterDay {
 
 export function firstReminder(c: WaterCfg, now: number): number {
   if (now < c.start) return c.start;
-  const n = now + REMIND_EVERY;
+  const n = now + c.every;
   return n < c.end ? n : -1;
 }
 
@@ -63,7 +64,7 @@ export function drink(day: WaterDay, c: WaterCfg, at: Date): boolean {
 export function dueReminder(day: WaterDay, c: WaterCfg, now: number): boolean {
   if (!c.on || day.nextAt < 0 || now < day.nextAt) return false;
   let n = day.nextAt;
-  while (n <= now) n += REMIND_EVERY;
+  while (n <= now) n += c.every;
   day.nextAt = n < c.end ? n : -1;
   return now < c.end && now >= c.start;
 }
