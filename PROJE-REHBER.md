@@ -52,3 +52,20 @@
 - Ek siniri: mesaj basina 4 dosya, dosya basina 6 MB; taranmis PDF (`/Font` yok) en fazla 4 sayfa PNG olarak gider (`Windows.Data.Pdf`).
 - OpenRouter anahtari: DPAPI ile `%APPDATA%\halo\openrouter.key`; yoksa `OPENROUTER_API_KEY` (tirnaklari temizlenir). Model listesi `%APPDATA%\halo\models.json` (24 sa taze, atomik, ag hatasinda eski liste + uyari). Test: arac tanimli kisa istek, sure + maliyet (`usage.include`).
 - Guvenlik tarama raporu (2026-10-26): telemetri/sizinti/eval yok; riskli: clawhub (npx --yes ...@latest), exec (Windows'ta sandbox yok), run_cli_app (katalogdan kurulum) -> kapatildi.
+
+## Ses (sesli asistan)
+
+- Dinleme: Rust WASAPI (`voice.rs`), 16 kHz mono int16 (AUTOCONVERTPCM), enerji tabanli sessizlik algilama (ilk 300 ms gurultu ogrenme, ~1,1 sn sessizlikte biter, 6 sn konusma yoksa vazgecer, 30 sn sinir).
+- Yaziya cevirme: OpenRouter `audio/transcriptions`, `openai/gpt-4o-mini-transcribe` (olculdu: 1,7 sn, ~$0.0003, Turkce birebir; whisper-1 2,5 sn).
+- Seslendirme: `~/projects/tts-studyo` (Antalia/EMA) Halo tarafindan 8790 portunda gorunmez baslatilir (8765'i PhoneShare kullaniyor), is nesnesine bagli. `/api/tts/stream` PCM'i Rust 8 KB parcalar halinde `halo://tts` ile yollar, arayuz Web Audio ile sirali calar. Ilk ses ~0,75 sn (Antalia isindiktan sonra; isinma ~19 sn, ilk kullanimda dinlerken baslar).
+- Cevap akarken `speech.ts` cumlelere boler (ilk parca kisa), markdown/kod/link ayiklanir, 900 karakterden sonrasi "Devami ekranda".
+- Kisayol Ctrl+Alt+Bosluk (`RegisterHotKey`, hook degil). Ses karti notch'ta bildirim boyutunda (St.Bubble), bildirimden once gelir.
+
+## E-posta ve PC kontrolu (MCP + onay katmani)
+
+- Onay ucu: Rust `approval.rs`, 127.0.0.1:8902 `POST /approve` (Bearer `approval.key`), notch'ta Onayla/Reddet, 120 sn'de cevap yoksa red.
+- E-posta: kendi MCP betigi `resources/mcp/halo_mail.py` (IMAP PEEK ile listele/oku/ara, SMTP gonder; gonderme onayli). Hesap `%APPDATA%\halo\mail.json` + DPAPI `mail.key`; sifre config'e yazilmaz (`${HALO_MAIL_PASS}` ortamdan). nanobot'un kendi email kanali KULLANILMAZ (gelen her maili komut sayip otomatik cevapliyor). Outlook/Hotmail sifreli IMAP kabul etmiyor (OAuth gerekir).
+- PC kontrolu: Windows-MCP 0.8.8 (commit cef52ec, tarandi), `%LOCALAPPDATA%\halo\windows-mcp` + `winmcp-venv` (Python 3.14, `uv sync --frozen`). Telemetri kapali (`ANONYMIZED_TELEMETRY=false`, `POSTHOG_API_KEY` bos). `install` alt komutu (zamanlanmis gorev) kullanilmaz.
+- Ara katman `resources/mcp/halo_pc.py`: serbest (ekran okuma, bekleme, listeleme/okuma), oturum (tiklama/yazma/kisayol/uygulama; ilk onaydan sonra 5 dk), her seferinde (PowerShell, kayit defteri yazma/silme, dosya yazma/silme/tasima, surec sonlandirma, exe calistirma). Bilinmeyen arac en siki sinifa duser.
+- Betikler Halo'ya gomulu (`include_str!`), her acilista `%APPDATA%\halo\mcp\` altina yazilir. Testler: `cd src-tauri/resources/mcp && python -m pytest` (30 test, %84).
+
