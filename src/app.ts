@@ -76,6 +76,15 @@ export interface Chat {
   role: "user" | "assistant";
   text: string;
   error?: boolean;
+  cron?: boolean; // zamanlanmis gorev ciktisi
+}
+
+export interface AssistantStatus {
+  installed: boolean;
+  has_key: boolean;
+  ready: boolean;
+  connected: boolean;
+  model: string;
 }
 
 const subs = new Map<Key, Set<() => void>>();
@@ -102,7 +111,8 @@ export const app = {
   peak: 0, // cikis sesi tepe seviyesi (canli ses dalgasi)
   chat: [] as Chat[],
   busy: false, // asistan cevap uretiyor
-  assistant: { installed: false, ready: false },
+  assistant: { installed: false, has_key: false, ready: false, connected: false, model: "" } as AssistantStatus,
+  tool: "", // asistanin o an kullandigi arac (cron, web_search...)
   waterCfg: { ...WATER_DEFAULT } as WaterCfg,
   waterDay: freshDay(new Date(), WATER_DEFAULT) as WaterDay,
   pomo: pomoNew() as Pomo,
@@ -222,12 +232,7 @@ export async function boot(): Promise<void> {
       sub: up ? S.netConnected : n.state === "limited" ? S.netLimited : S.netOffline, actions: [], ttl: 4,
     });
   }));
-  ready.push(on<{ session: string; delta: string }>("halo://assistant", (d) => {
-    const last = app.chat[app.chat.length - 1];
-    if (last?.role === "assistant" && app.busy) last.text += d.delta;
-    else app.chat.push({ role: "assistant", text: d.delta });
-    emit("assistant");
-  }));
+  ready.push(on<AsstEvent>("halo://assistant", onAssistant));
   ready.push(on<{ x: number; y: number }>("halo://cursor", (c) => (app.cursor = c)));
   ready.push(on<boolean>("halo://fullscreen", (f) => {
     app.fullscreen = f;
@@ -350,31 +355,103 @@ function everySecond(): void {
 }
 
 // ---------- asistan ----------
-async function pollAssistant(): Promise<void> {
-  const st = await call<{ installed: boolean; ready: boolean }>("assistant_status");
+type AsstEvent = { kind: "delta" | "tool" | "end" | "error" | "status"; turn: string; text: string };
+
+let pollTimer = 0;
+export async function pollAssistant(): Promise<void> {
+  window.clearTimeout(pollTimer);
+  const st = await call<AssistantStatus>("assistant_status");
   if (st) app.assistant = st;
   emit("assistant");
-  // nanobot acilisi birkac sn surer: hazir olana kadar sik, sonra seyrek yokla.
-  window.setTimeout(pollAssistant, app.assistant.ready ? 30_000 : 1500);
+  // nanobot acilisi birkac sn surer: baglanana kadar sik, sonra seyrek yokla.
+  pollTimer = window.setTimeout(pollAssistant, app.assistant.connected || !app.assistant.has_key ? 30_000 : 1500);
 }
 
-/** Asistana mesaj (istege bagli raf dosyalariyla) gonderir. */
-export async function ask(text: string, files: string[] = [], session = "halo-main"): Promise<string | undefined> {
+const cronText = new Map<string, string>();
+let turnDone: ((text?: string) => void) | null = null;
+let turnTimer = 0;
+
+function finishTurn(): void {
+  window.clearTimeout(turnTimer);
+  const last = app.chat[app.chat.length - 1];
+  app.busy = false;
+  app.tool = "";
+  app.chat = app.chat.slice(-20);
+  turnDone?.(last?.role === "assistant" && !last.error ? last.text : undefined);
+  turnDone = null;
+}
+
+/** Zamanlanmis gorev (cron) cevabi: bildirim + sohbete ekle. */
+function onCron(e: AsstEvent): void {
+  if (e.kind === "delta") cronText.set(e.turn, (cronText.get(e.turn) ?? "") + e.text);
+  if (e.kind !== "end" && e.kind !== "error") return;
+  const text = (cronText.get(e.turn) ?? "").trim();
+  cronText.delete(e.turn);
+  if (!text) return;
+  app.chat.push({ role: "assistant", text, cron: true });
+  app.chat = app.chat.slice(-20);
+  play("task");
+  const key = `cron:${e.turn}`;
+  notify({
+    key, icon: "spark", color: "#7B4BFF", light: "#B49BFF", style: "ripple", title: S.reminder, sub: text.replace(/\s+/g, " ").slice(0, 90),
+    actions: [{ label: S.ok, primary: true, run: () => dismiss(key) }], ttl: 0,
+  });
+  emit("assistant");
+}
+
+function onAssistant(e: AsstEvent): void {
+  if (e.kind === "status") return void pollAssistant();
+  if (e.turn.startsWith("cron:")) return onCron(e);
+  const last = app.chat[app.chat.length - 1];
+  if (e.kind === "delta") {
+    if (last?.role === "assistant" && !last.error && app.busy) last.text += e.text;
+    else app.chat.push({ role: "assistant", text: e.text });
+    app.tool = "";
+  } else if (e.kind === "tool") {
+    app.tool = e.text;
+  } else {
+    if (e.kind === "error") app.chat.push({ role: "assistant", text: S.assistantError(e.text), error: true });
+    finishTurn();
+  }
+  emit("assistant");
+}
+
+/** Modelin bilmedigi yerel saat: "2026-10-26 16:30 Pazartesi (Europe/Istanbul)". */
+function nowText(): string {
+  const d = new Date();
+  const p = (x: number) => String(x).padStart(2, "0");
+  const day = d.toLocaleDateString("tr-TR", { weekday: "long" });
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())} ${day} (${tz})`;
+}
+
+/** Asistana mesaj (istege bagli raf dosyalariyla) gonderir; tur bitince tam cevabi dondurur. */
+export async function ask(text: string, files: string[] = []): Promise<string | undefined> {
   if (app.busy || !text.trim()) return;
   app.chat.push({ role: "user", text: files.length ? `${text}  [${files.join(", ")}]` : text });
   app.busy = true;
+  app.tool = "";
   emit("assistant");
+  const done = new Promise<string | undefined>((res) => (turnDone = res));
   try {
-    const out = await invokeRaw<string>("assistant_send", { session, text, files });
-    const last = app.chat[app.chat.length - 1];
-    if (last?.role !== "assistant") app.chat.push({ role: "assistant", text: out });
-    else if (!last.text) last.text = out;
-    return out;
+    await invokeRaw("assistant_send", { text, files, now: nowText() });
   } catch (e) {
     app.chat.push({ role: "assistant", text: String(e), error: true });
-  } finally {
-    app.busy = false;
-    app.chat = app.chat.slice(-20);
+    finishTurn();
     emit("assistant");
+    return;
   }
+  // Uzun araclar (web arama, PDF) icin genis sure; asilirsa arayuz kilitli kalmasin.
+  turnTimer = window.setTimeout(() => {
+    app.chat.push({ role: "assistant", text: S.assistantTimeout, error: true });
+    finishTurn();
+    emit("assistant");
+  }, 6 * 60_000);
+  return done;
+}
+
+export async function newChat(): Promise<void> {
+  await call("assistant_new_chat");
+  app.chat = [];
+  emit("assistant");
 }

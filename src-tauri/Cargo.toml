@@ -25,6 +25,9 @@ getrandom = "0.2"
 base64 = "0.22"
 windows-core = "0.61"
 windows-collections = "0.2"
+tokio-tungstenite = { version = "0.29.0", default-features = false, features = ["connect"] }
+tokio = { version = "1.53.3", features = ["macros", "sync", "time"] }
+futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
@@ -53,6 +56,9 @@ windows = { version = "0.61", features = [
   "Win32_UI_WindowsAndMessaging",
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_Graphics_Gdi",
+  "Win32_Security_Cryptography",
+  "Win32_System_JobObjects",
+  "Win32_System_Threading",
 ] }
 
 [profile.release]

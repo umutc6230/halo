@@ -44,7 +44,7 @@ export function shelfView(n: Notch, goTab: () => void): View {
     if (!selected) return;
     const name = selected;
     gotoTab(ASSISTANT_TAB);
-    const out = await ask(prompt, [name], "halo-files");
+    const out = await ask(prompt, [name]);
     if (copy && out) navigator.clipboard?.writeText(out).catch(() => {});
   };
   const act = (label: string, fn: () => void) => {

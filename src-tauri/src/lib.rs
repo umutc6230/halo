@@ -5,7 +5,9 @@ mod autostart;
 mod drag;
 mod lyrics;
 mod media;
+mod openrouter;
 mod peripherals;
+mod secret;
 mod shelf;
 mod store;
 mod system;
@@ -81,6 +83,15 @@ pub fn run() {
             open_link,
             assistant::assistant_status,
             assistant::assistant_send,
+            assistant::assistant_new_chat,
+            assistant::assistant_set_model,
+            assistant::assistant_tasks,
+            assistant::assistant_task,
+            openrouter::or_key_status,
+            openrouter::or_key_set,
+            openrouter::or_key_clear,
+            openrouter::or_models,
+            openrouter::or_test,
             resync,
             debug_log,
             app_version,
