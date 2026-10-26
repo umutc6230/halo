@@ -18,7 +18,13 @@ export interface WaterDay {
 }
 
 export const WATER_DEFAULT: WaterCfg = { bottle: 500, goal: 2000, start: 480, end: 1020, on: true, every: 15 };
-export const EVERY_CHOICES = [15, 20, 30, 45, 60];
+export const EVERY_CHOICES = [15, 20, 30, 45, 60, 90, 120];
+
+/** Hatirlatma sayisini azalt (dir=-1, aralik uzar) ya da artir (dir=1); uclarda sabit kalir. */
+export function stepEvery(every: number, dir: 1 | -1): number {
+  const i = Math.max(0, EVERY_CHOICES.indexOf(every));
+  return EVERY_CHOICES[Math.min(Math.max(i - dir, 0), EVERY_CHOICES.length - 1)];
+}
 export const SNOOZE_MIN = 5;
 
 /** Nusa: 08:00-17:00 / 2 L / 500 ml -> 36 hatirlatma, 56 ml, 9/sise, 3 dolum. */

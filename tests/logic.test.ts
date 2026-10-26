@@ -10,6 +10,7 @@ import {
   pomoNew,
   pomoTick,
   pomoToggle,
+  stepEvery,
   waterPlan,
 } from "../src/logic";
 
@@ -18,6 +19,11 @@ describe("su plani", () => {
     expect(waterPlan(WATER_DEFAULT)).toEqual({ reminders: 36, sip: 56, perBottle: 9, refills: 3 });
     // 30 dk aralik: 18 hatirlatma, yudum iki katina cikar.
     expect(waterPlan({ ...WATER_DEFAULT, every: 30 })).toEqual({ reminders: 18, sip: 111, perBottle: 5, refills: 3 });
+    // - daha az hatirlatma (aralik uzar), + daha cok; uclarda sabit.
+    expect(stepEvery(15, -1)).toBe(20);
+    expect(stepEvery(20, 1)).toBe(15);
+    expect(stepEvery(15, 1)).toBe(15);
+    expect(stepEvery(120, -1)).toBe(120);
   });
 
   it("yudum saatlik diziye ve toplama eklenir, sise bitince dolum ister", () => {

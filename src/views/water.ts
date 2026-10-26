@@ -1,7 +1,7 @@
 // Water sekmesi: ana ekran (halka / saatlik grafik) ve ayarlar. Olculer: docs/nusa-ref/ekranlar/08-11.
 import { app, dismiss, emit, notify, save, watch } from "../app";
 import { I } from "../icons";
-import { drink, EVERY_CHOICES, firstReminder, minuteOfDay, SNOOZE_MIN, WATER_DEFAULT, waterPlan } from "../logic";
+import { drink, EVERY_CHOICES, firstReminder, minuteOfDay, SNOOZE_MIN, stepEvery, WATER_DEFAULT, waterPlan } from "../logic";
 import { play } from "../sound";
 import { S } from "../strings";
 import { arc, center, el, pos } from "./dom";
@@ -94,10 +94,14 @@ export function waterView(): View {
   [sP, eP].forEach((b) => (b.innerHTML = "+"));
   const startV = center(el("div", "w-val"), 123.5, 110.4, 44, 18), endV = center(el("div", "w-val"), 243.5, 110.4, 44, 18);
   const to = center(el("div", "w-small c"), 184, 110.4, 30, 14);
-  const card = pos(el("button", "w-card"), 305.6, 36.8, 92, 64);
+  const card = pos(el("div", "w-card"), 305.6, 36.8, 92, 64);
+  // Hatirlatma sayisi: - azaltir (aralik uzar), + artirir.
+  const rM = stepper(318, 51), rP = stepper(385.2, 51);
+  rM.innerHTML = "−";
+  rP.innerHTML = "+";
   const resetB = pos(el("button", "pill"), 305.6, 104.8, 92, 18);
   resetB.innerHTML = `<i>${I.trash}</i><span></span>`;
-  set.append(back, setTitle, lBottle, lGoal, lHours, bMinus, bPlus, bottleV, bottleSub, ...goals, sM, sP, eM, eP, startV, endV, to, card, resetB);
+  set.append(back, setTitle, lBottle, lGoal, lHours, bMinus, bPlus, bottleV, bottleSub, ...goals, sM, sP, eM, eP, startV, endV, to, card, rM, rP, resetB);
 
   let inSettings = false;
   // Baslik panelde cizilir; sayfa degisince yeniden boyansin.
@@ -113,11 +117,8 @@ export function waterView(): View {
   sP.onclick = () => ((app.waterCfg.start = Math.min(clampMin(app.waterCfg.start + 30), app.waterCfg.end - 60)), changed());
   eM.onclick = () => ((app.waterCfg.end = Math.max(clampMin(app.waterCfg.end - 30), app.waterCfg.start + 60)), changed());
   eP.onclick = () => ((app.waterCfg.end = clampMin(app.waterCfg.end + 30)), changed());
-  card.onclick = () => {
-    const i = EVERY_CHOICES.indexOf(app.waterCfg.every);
-    app.waterCfg.every = EVERY_CHOICES[(i + 1) % EVERY_CHOICES.length];
-    changed();
-  };
+  rM.onclick = () => ((app.waterCfg.every = stepEvery(app.waterCfg.every, -1)), changed());
+  rP.onclick = () => ((app.waterCfg.every = stepEvery(app.waterCfg.every, 1)), changed());
   // Ayar sayfasindaki Sifirla ayarlari varsayilana dondurur (bugunku icilen miktara dokunmaz).
   resetB.onclick = () => {
     app.waterCfg = { ...WATER_DEFAULT, on: app.waterCfg.on };
@@ -170,7 +171,8 @@ export function waterView(): View {
     endV.textContent = hhmm(c.end);
     to.textContent = S.to;
     card.innerHTML = `<b>${plan.reminders}</b><span>${S.reminders}</span><span class="e">${S.every} ${c.every} ${S.min}</span><hr><span><b class="s">${plan.refills + 1}</b> ${S.refills}</span>`;
-    card.title = S.everyHint;
+    (rM as HTMLButtonElement).disabled = c.every === EVERY_CHOICES[EVERY_CHOICES.length - 1];
+    (rP as HTMLButtonElement).disabled = c.every === EVERY_CHOICES[0];
     (resetB.querySelector("span") as HTMLElement).textContent = S.reset;
   }
 

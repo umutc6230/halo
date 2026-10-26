@@ -1225,15 +1225,10 @@ svg {
 .as-msg.assistant {
   white-space: normal;
 }
-button.w-card {
-  border: 0;
-  font-family: inherit;
-  cursor: pointer;
-  padding: 0;
-}
 .w-card .e {
   color: var(--blue-l);
 }
-button.w-card:hover {
-  background: #123a63;
+.circ:disabled {
+  opacity: 0.3;
+  pointer-events: none;
 }
