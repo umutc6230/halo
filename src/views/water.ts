@@ -82,7 +82,7 @@ export function waterView(): View {
   bMinus.innerHTML = "−";
   bPlus.innerHTML = "+";
   const bottleV = center(el("div", "w-val"), 123.2, 50.4, 60, 18);
-  const bottleSub = pos(el("div", "w-small"), 180.8, 44, 120);
+  const bottleSub = pos(el("div", "w-small"), 180.8, 38.4, 120);
   const goals = [1500, 2000, 2500, 3000].map((g, i) => {
     const b = center(el("button", "pill gsel"), 100 + i * 56, 80, 49.6, 20.8);
     b.textContent = `${(g / 1000).toFixed(1)} L`;
@@ -164,12 +164,12 @@ export function waterView(): View {
     lGoal.textContent = S.goal;
     lHours.textContent = S.hours;
     bottleV.textContent = `${c.bottle} ml`;
-    bottleSub.textContent = `${plan.sip} ${S.each} · ${plan.perBottle}${S.perBottle}`;
+    bottleSub.replaceChildren(`${S.each} ${plan.sip} ml`, el("br"), `${S.oneBottle} ${plan.perBottle} ${S.perBottle}`);
     goals.forEach((g, i) => g.classList.toggle("on", [1500, 2000, 2500, 3000][i] === c.goal));
     startV.textContent = hhmm(c.start);
     endV.textContent = hhmm(c.end);
     to.textContent = S.to;
-    card.innerHTML = `<b>${plan.reminders}</b><span>${S.reminders}</span><span class="e">${S.every} ${c.every} ${S.min}</span><hr><span><b class="s">${plan.refills}</b> ${S.refills}</span>`;
+    card.innerHTML = `<b>${plan.reminders}</b><span>${S.reminders}</span><span class="e">${S.every} ${c.every} ${S.min}</span><hr><span><b class="s">${plan.refills + 1}</b> ${S.refills}</span>`;
     card.title = S.everyHint;
     (resetB.querySelector("span") as HTMLElement).textContent = S.reset;
   }
