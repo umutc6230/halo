@@ -60,7 +60,7 @@ struct Ev {
     text: String,
 }
 
-fn venv_python() -> Option<PathBuf> {
+pub(crate) fn venv_python() -> Option<PathBuf> {
     let p = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(r"halo\nanobot-venv\Scripts\python.exe");
     p.exists().then_some(p)
 }
@@ -74,7 +74,7 @@ fn config_path() -> Option<PathBuf> {
 }
 
 /// Saklanan rastgele deger; yoksa uretir (yerel token, sohbet kimligi).
-fn stored_random(name: &str, bytes: usize, regenerate: bool) -> Option<String> {
+pub(crate) fn stored_random(name: &str, bytes: usize, regenerate: bool) -> Option<String> {
     let path = home()?.join(name);
     if !regenerate {
         if let Ok(k) = fs::read_to_string(&path) {
@@ -125,8 +125,11 @@ fn obj<'a>(v: &'a mut Value, path: &[&str]) -> &'a mut serde_json::Map<String, V
     cur.as_object_mut().expect("nesne")
 }
 
-/// Halo'nun yonettigi alanlar: saglayici, guvenlik sinirlari, gateway + WebSocket kanali.
-pub fn managed_config(mut cfg: Value) -> Value {
+/// Halo'nun mail MCP araci: (python yolu, betik yolu). Hesap yoksa `None` (arac kaldirilir).
+pub type MailTool<'a> = Option<(&'a str, &'a str)>;
+
+/// Halo'nun yonettigi alanlar: saglayici, guvenlik sinirlari, gateway + WebSocket kanali, mail araci.
+pub fn managed_config(mut cfg: Value, mail: MailTool) -> Value {
     if let Some(m) = cfg.as_object_mut() {
         m.remove("api"); // eski `serve` modu
     }
@@ -144,6 +147,32 @@ pub fn managed_config(mut cfg: Value) -> Value {
     // Komut calistirma ve CLI uygulama kurma, Halo onay katmani gelene kadar kapali.
     obj(&mut cfg, &["tools", "exec"]).insert("enable".into(), json!(false));
     obj(&mut cfg, &["tools", "cliApps"]).insert("enable".into(), json!(false));
+    let mcp = obj(&mut cfg, &["tools", "mcpServers"]);
+    match mail {
+        Some((python, script)) => {
+            mcp.insert(
+                "halo_mail".into(),
+                json!({
+                    "type": "stdio",
+                    "command": python,
+                    "args": ["-I", script],
+                    // Sifre config'e yazilmaz: nanobot surecinin ortamindan cozulur.
+                    "env": {
+                        "HALO_MAIL_ADDR": "${HALO_MAIL_ADDR}",
+                        "HALO_MAIL_PASS": "${HALO_MAIL_PASS}",
+                        "HALO_MAIL_IMAP": "${HALO_MAIL_IMAP}",
+                        "HALO_MAIL_SMTP": "${HALO_MAIL_SMTP}",
+                        "HALO_APPROVAL_TOKEN": "${HALO_APPROVAL_TOKEN}",
+                        "PYTHONIOENCODING": "utf-8"
+                    },
+                    "toolTimeout": 150
+                }),
+            );
+        }
+        None => {
+            mcp.remove("halo_mail");
+        }
+    }
     let gw = obj(&mut cfg, &["gateway"]);
     gw.insert("host".into(), json!("127.0.0.1"));
     gw.insert("port".into(), json!(HEALTH_PORT));
@@ -202,7 +231,15 @@ pub fn start(app: &AppHandle) {
         emit(app, Ev { kind: "status", ..Default::default() });
         return;
     };
-    if let Err(e) = write_config(&managed_config(read_config())) {
+    let mail = crate::mail::configured();
+    let script = crate::store::data_dir().map(|d| d.join(r"mcp\halo_mail.py"));
+    if let Some(sp) = &script {
+        let _ = crate::store::write_atomic(sp, crate::mail::SCRIPT.as_bytes());
+    }
+    let py = python.to_string_lossy().to_string();
+    let sp = script.as_ref().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+    let tool = mail.as_ref().filter(|_| !sp.is_empty()).map(|_| (py.as_str(), sp.as_str()));
+    if let Err(e) = write_config(&managed_config(read_config(), tool)) {
         eprintln!("nanobot ayari: {e}");
         return;
     }
@@ -220,6 +257,7 @@ pub fn start(app: &AppHandle) {
                 .current_dir(&home)
                 .env("HALO_OPENROUTER_KEY", or_key)
                 .env("HALO_NANOBOT_KEY", &token)
+                .env("HALO_APPROVAL_TOKEN", crate::approval::token().unwrap_or_default())
                 .env("PYTHONIOENCODING", "utf-8")
                 .stdin(Stdio::null());
             if let Some(f) = log {
@@ -231,6 +269,12 @@ pub fn start(app: &AppHandle) {
             {
                 use std::os::windows::process::CommandExt;
                 cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+            }
+            if let Some((m, pass)) = &mail {
+                cmd.env("HALO_MAIL_ADDR", &m.addr)
+                    .env("HALO_MAIL_PASS", pass)
+                    .env("HALO_MAIL_IMAP", &m.imap)
+                    .env("HALO_MAIL_SMTP", &m.smtp);
             }
             match cmd.spawn() {
                 Ok(child) => {
@@ -520,7 +564,8 @@ pub fn assistant_set_model(model: String, ctx: u64, max_out: Option<u64>) -> Res
     if !ok {
         return Err("Gecersiz model kimligi.".into());
     }
-    let mut cfg = managed_config(read_config());
+    // Model degisikligi yalniz modeli yazar; mail araci alanina dokunmaz (mevcut hali korunur).
+    let mut cfg = read_config();
     let p = obj(&mut cfg, &["modelPresets", "primary"]);
     p.insert("model".into(), json!(model));
     if ctx > 0 {
@@ -788,7 +833,11 @@ mod tests {
             "modelPresets": { "primary": { "model": "x/y", "temperature": 0.2 } },
             "tools": { "exec": { "enable": true }, "web": { "proxy": "p" } }
         });
-        let c = managed_config(user);
+        let c = managed_config(user.clone(), None);
+        assert!(c.pointer("/tools/mcpServers/halo_mail").is_none());
+        let m = managed_config(user, Some(("py.exe", "m.py")));
+        assert_eq!(m.pointer("/tools/mcpServers/halo_mail/args"), Some(&json!(["-I", "m.py"])));
+        assert_eq!(m.pointer("/tools/mcpServers/halo_mail/env/HALO_MAIL_PASS"), Some(&json!("${HALO_MAIL_PASS}")));
         assert!(c.get("api").is_none());
         assert_eq!(c.pointer("/channels/email/enabled"), Some(&json!(true)));
         assert_eq!(c.pointer("/channels/websocket/port"), Some(&json!(WS_PORT)));

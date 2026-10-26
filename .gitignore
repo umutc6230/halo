@@ -25,3 +25,7 @@ opencode.json
 
 # Nusa referans materyali (ucuncu taraf, yalniz yerel)
 docs/nusa-ref/
+
+# Python test artiklari
+__pycache__/
+.coverage

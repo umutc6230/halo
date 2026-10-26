@@ -1448,3 +1448,9 @@ button.as-row:hover {
   color: #fff;
   background: #2d5bff;
 }
+.as-sub.wrap {
+  white-space: normal;
+  font-size: 9.5px;
+  line-height: 12px;
+  overflow: hidden;
+}

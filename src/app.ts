@@ -239,6 +239,17 @@ export async function boot(): Promise<void> {
     });
   }));
   ready.push(on<AsstEvent>("halo://assistant", onAssistant));
+  // Onay katmani: riskli arac (mail gonderme vb.) kullanicidan izin ister.
+  ready.push(on<{ id: number; title: string; detail: string }>("halo://approval", (a) => {
+    const key = `approve:${a.id}`;
+    const answer = (ok: boolean) => (dismiss(key), call("approval_answer", { id: a.id, ok }));
+    play("task");
+    notify({
+      key, icon: "spark", color: "#FFB020", light: "#FFD27A", style: "ripple", title: a.title, sub: a.detail.replace(/\s+/g, " "),
+      actions: [{ label: S.deny, run: () => answer(false) }, { label: S.approve, primary: true, run: () => answer(true) }], ttl: 0,
+    });
+  }));
+  ready.push(on<number>("halo://approval-done", (id) => dismiss(`approve:${id}`)));
   ready.push(on<{ x: number; y: number }>("halo://cursor", (c) => (app.cursor = c)));
   ready.push(on<boolean>("halo://fullscreen", (f) => {
     app.fullscreen = f;

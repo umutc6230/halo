@@ -1,31 +1,45 @@
-//! OpenRouter anahtari: Windows DPAPI ile (yalnizca bu kullanici hesabi cozebilir) sifrelenip
-//! `%APPDATA%\halo\openrouter.key` dosyasinda saklanir. Duz metin diske ve arayuze gitmez.
+//! Gizli degerler (OpenRouter anahtari, mail sifresi): Windows DPAPI ile (yalnizca bu kullanici
+//! hesabi cozebilir) sifrelenip `%APPDATA%\halo\<ad>.key` dosyasinda saklanir. Duz metin diske ve
+//! arayuze gitmez.
 
 use std::fs;
 use std::path::PathBuf;
 
-fn path() -> Option<PathBuf> {
-    Some(crate::store::data_dir()?.join("openrouter.key"))
+fn path(name: &str) -> Option<PathBuf> {
+    Some(crate::store::data_dir()?.join(name))
+}
+
+/// `name` dosyasindaki sifreli degeri cozer (`openrouter.key`, `mail.key`).
+pub fn load_named(name: &str) -> Option<String> {
+    let bytes = fs::read(path(name)?).ok()?;
+    let plain = platform::unprotect(&bytes)?;
+    let v = String::from_utf8(plain).ok()?;
+    (!v.trim().is_empty()).then(|| v.trim().to_string())
+}
+
+pub fn save_named(name: &str, value: &str) -> Result<(), String> {
+    let p = path(name).ok_or("Ayar klasoru bulunamadi.")?;
+    let enc = platform::protect(value.trim().as_bytes()).ok_or("Sifrelenemedi.")?;
+    crate::store::write_atomic(&p, &enc).map_err(|_| "Kaydedilemedi.".to_string())
+}
+
+pub fn clear_named(name: &str) -> Result<(), String> {
+    match path(name).map(fs::remove_file) {
+        Some(Err(e)) if e.kind() != std::io::ErrorKind::NotFound => Err("Silinemedi.".into()),
+        _ => Ok(()),
+    }
 }
 
 pub fn load() -> Option<String> {
-    let bytes = fs::read(path()?).ok()?;
-    let plain = platform::unprotect(&bytes)?;
-    let key = String::from_utf8(plain).ok()?;
-    (!key.trim().is_empty()).then(|| key.trim().to_string())
+    load_named("openrouter.key")
 }
 
 pub fn save(key: &str) -> Result<(), String> {
-    let p = path().ok_or("Ayar klasoru bulunamadi.")?;
-    let enc = platform::protect(key.trim().as_bytes()).ok_or("Anahtar sifrelenemedi.")?;
-    crate::store::write_atomic(&p, &enc).map_err(|_| "Anahtar kaydedilemedi.".to_string())
+    save_named("openrouter.key", key)
 }
 
 pub fn clear() -> Result<(), String> {
-    match path().map(fs::remove_file) {
-        Some(Err(e)) if e.kind() != std::io::ErrorKind::NotFound => Err("Anahtar silinemedi.".into()),
-        _ => Ok(()),
-    }
+    clear_named("openrouter.key")
 }
 
 /// Arayuzde gosterilecek maskeli bicim: `sk-or-v1-…a1b2`.

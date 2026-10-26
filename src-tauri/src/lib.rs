@@ -1,9 +1,11 @@
 //! Halo (Tauri v2): ekranin ust ortasinda yasayan notch.
 
+mod approval;
 mod assistant;
 mod autostart;
 mod drag;
 mod lyrics;
+mod mail;
 mod media;
 mod openrouter;
 mod peripherals;
@@ -86,6 +88,11 @@ pub fn run() {
             assistant::assistant_send,
             assistant::assistant_new_chat,
             assistant::assistant_history,
+            approval::approval_answer,
+            mail::mail_get,
+            mail::mail_guess,
+            mail::mail_set,
+            mail::mail_clear,
             assistant::assistant_set_model,
             assistant::assistant_tasks,
             assistant::assistant_task,
@@ -118,6 +125,7 @@ pub fn run() {
             peripherals::start(handle.clone());
             assistant::start(&handle);
             voice::start_hotkey(handle.clone());
+            approval::start(handle.clone());
             media::start(handle);
             Ok(())
         })
