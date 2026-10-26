@@ -7,7 +7,7 @@ Ekranin ust ortasinda yasayan, Nusa'nin gorunum ve hareketini birebir tasiyan ki
 
 ## Calistir / test
 - `npm install` sonra `npm run tauri dev`
-- `npm test` (vitest, 18 test) + `cargo test --manifest-path src-tauri/Cargo.toml` (9 test)
+- `npm test` (vitest, 27 test) + `cargo test --manifest-path src-tauri/Cargo.toml` (11 test)
 - Referans: `docs/nusa-ref/` (yerel; kaynak `Documents\nusa-referans`)
 
 ## Asamalar
@@ -16,7 +16,7 @@ Ekranin ust ortasinda yasayan, Nusa'nin gorunum ve hareketini birebir tasiyan ki
 - [x] Sekmeler: Muzik (+520 soz paneli), Pomodoro, Water (ana/grafik/ayarlar), Raf, Gorev
 - [x] Kapali haller: saat+sarj, pomodoro kuresi, soz seridi, cizgi; HUD ses/Caps; bildirim balonu
 - [x] Tepsi: Windows ile baslat, Minimal, Dil TR/EN, Hakkinda (urun sahibi atfi), Cikis
-- [ ] Gorsel ince ayar turu (kalan sekmeler, soz paneli, HUD, bildirim) + 60 fps olcumu
+- [x] GUI test turu (fare/klavye ile): 60 fps, ses HUD, balon dalgasi, kapsul ses dalgasi, maskot (isilti/uyku/uyanma), su grafigi, raftan Gezgin'e surukleme, Hakkinda, acilis pop, cikista nanobot kapanisi
 - [x] Maskot: 15 sn hareketsizlikte iki goz, bakinma, uyku + "z", dokununca ^ ^ ve el sallama (Ghidra: FUN_1400015ee/14002c375/1400394a7/140038f0f)
 - [x] Asistan (nanobot 0.3.5, OpenRouter, claude-haiku-5.5): Asistan sekmesi (akan cevap, markdown, kopyala), raf eylemleri (Ac/Metni cikar/Ozetle/Cevir/Sor), taranmis PDF -> Windows.Data.Pdf ile sayfa resmi -> OCR, web arama
 - [x] Nusa ekleri: BT/ag/sarj balonlari (halka), dil HUD, bildirim melodileri (FUN_140015523), balon dalga ikonlari, acilis pop, golge, kapsul canli ses dalgasi, maskot isiltisi, su grafigi buyume, raftan disari surukleme
@@ -24,20 +24,22 @@ Ekranin ust ortasinda yasayan, Nusa'nin gorunum ve hareketini birebir tasiyan ki
 - [ ] PC kontrolu: Windows-MCP (guvenlik taramasi + Halo onay katmani)
 - [ ] Asama 3: PC komutlari + ekrani gorme
 
-## Son oturum (2026-10-26)
-nanobot tarandi (sartli temiz: clawhub + exec kapatildi), izole venv'e kuruldu, Halo'ya baglandi (kendi API anahtari, 127.0.0.1:8900). Test: exec kapali, resim OCR, taranmis PDF, Word, web arama ve raf 'Metni cikar' + pano uctan uca gecti. Nusa'nin kalan ozellikleri eklendi (BT/ag/dil/ses/dalga/golge/pop).
+## Son oturum (2026-10-26, GUI testi)
+Fare/klavye ile uctan uca test. Duzeltilenler: balon dalga halkalari gorunmuyordu (CSS opacity SVG niteligini eziyor); raftan disari surukleme hic calismiyordu (WebView2 basmayi aldigi icin `keys` bos -> GetAsyncKeyState; SHCreateDataObject yerine IShellItem BindToHandler(BHID_DataObject)). Eski testten kalan debug exe'li "Windows ile baslat" kaydi silindi.
 
 ## Siradaki adim
-0. Kullanici yan yana test: yeni balonlar, sesler, kapsul ses dalgasi, maskot isiltisi.
-1. 60 fps'i tekrar olc (hover kaydi, tekrar eden kare orani < %15 olmali).
-2. Muzik calarken soz seridi + 520 soz paneli, HUD (ses/Caps), bildirim (tepside "Test: bildirim") karsilastirmasi.
-3. Kullanici yan yana test eder; geri bildirime gore ince ayar.
+1. Soz seridi + 520 soz paneli: sozu olan bir sarkiyla dene (lrclib).
+2. BT/ag balonlari gercek cihazla (kulaklik bagla/kopar, Wi-Fi kapat/ac).
+3. Asistan yol haritasi: model secici (OpenRouter listesi + cache + Test), Windows-MCP (tarama + onay), e-posta, zamanli gorev, ses.
 
 ## Acik sorunlar
 - Maskot: goz dolgu rengi (beyaz), el sallama hizi, "z" punto ve maskot yaylarinin k/c degerleri koddan tam cikarilamadi; makul degerler kullanildi, Nusa ile yan yana dogrulanmali.
 - OPENROUTER_API_KEY kullanici ortaminda tirnakli kayitli; Halo nanobot'a temizleyip veriyor.
 - nanobot diger araclarin OAuth bilgilerini (Codex/Grok/Copilot) algiliyor; config yalniz OpenRouter kullaniyor.
 - BT pil yuzdesi her kulaklikta gelmeyebilir; gercek cihazla denenmedi.
+- Notch'a (balon butonu vb.) tiklayinca Halo on plana geciyor; Nusa'da odak calmama (WS_EX_NOACTIVATE) olabilir, kontrol edilmeli.
+- Halo zorla oldurulurse nanobot (python) arkada kalir; sonraki acilis onu yeniden kullanir. Normal cikista kapaniyor.
+- Masaustu simgeleri gizliyse (HideIcons=1) masaustune birakma olmaz; Windows davranisi.
 - Tam ekran kurali Nusa'nin gozlenen davranisina gore tahmin; kullanici dogrulamali.
 
 ## Dokunulmayacak kararlar
