@@ -674,7 +674,7 @@ mod pdf {
 
 /// Alt surecleri bir is nesnesine baglar: Halo kapaninca (cokse bile) hepsi kapanir.
 #[cfg(windows)]
-mod job {
+pub(crate) mod job {
     use std::process::Child;
     use std::sync::OnceLock;
     use windows::Win32::Foundation::{CloseHandle, HANDLE};
@@ -715,7 +715,7 @@ mod job {
 }
 
 #[cfg(not(windows))]
-mod job {
+pub(crate) mod job {
     pub fn adopt(_c: &std::process::Child) {}
 }
 

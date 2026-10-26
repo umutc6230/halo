@@ -67,7 +67,7 @@ const RIP_OFFSET = 0.3;
 const RING_C = 2 * Math.PI * 11;
 
 export function bubbleLayer(): Layer {
-  const L = layer("bubble", 310, 60, (n) => n.st === St.Bubble);
+  const L = layer("bubble", 310, 60, (n) => n.st === St.Bubble && app.voice.phase === "idle");
   const icoBox = center(el("div", "bb-ico"), 35, 30, 60, 60);
   icoBox.innerHTML =
     `<svg class="bb-rip" viewBox="0 0 60 60"><circle cx="30" cy="30"/><circle cx="30" cy="30"/><circle cx="30" cy="30"/></svg>` +
@@ -188,6 +188,51 @@ export function hudLayer(): Layer {
   L.frame = (dt) => {
     step(lvl, app.volume.muted ? 0 : app.volume.level, dt);
     fill.style.width = `${(Math.min(Math.max(lvl.x, 0), 1) * 100).toFixed(2)}%`;
+  };
+  return L;
+}
+
+// ---------- ses karti ----------
+// Dinlerken mikrofon seviyesi, konusurken cikis seviyesiyle nabiz atan kure (maskot renkleri),
+// durum basligi, son cumle/yazi ve canli cubuklar. Tiklayinca dinlemeyi bitirir / susar.
+export function voiceLayer(outLevel: () => number, toggle: () => void): Layer {
+  const L = layer("voice", 310, 60, (n) => n.st === St.Bubble && app.voice.phase !== "idle");
+  const orb = center(el("div", "vc-orb"), 35, 30, 34, 34);
+  const glyph = el("i");
+  orb.append(glyph);
+  const title = pos(el("div", "bb-title"), 69.6, 13, 170);
+  const sub = pos(el("div", "bb-sub"), 69.6, 33, 170);
+  const bars = pos(el("div", "vc-bars"), 252, 16, 42, 28);
+  for (let i = 0; i < 5; i++) bars.append(el("i"));
+  L.el.append(orb, title, sub, bars);
+  L.el.onclick = () => toggle();
+  const lv = [0, 0, 0, 0, 0];
+  let T = 0;
+  let shown = "";
+  const titles = (): Record<string, string> => ({
+    listening: S.vListening, transcribing: S.vTranscribing, thinking: S.vThinking, speaking: S.vSpeaking, info: S.assistant,
+  });
+  L.frame = (dt) => {
+    const p = app.voice.phase;
+    if (p === "idle") return;
+    T += dt;
+    if (shown !== p) {
+      shown = p;
+      glyph.innerHTML = p === "listening" ? I.mic : p === "speaking" ? I.note : p === "info" ? I.spark : "";
+      orb.dataset.phase = p;
+    }
+    title.textContent = titles()[p] ?? "";
+    sub.textContent = app.tool && p === "thinking" ? `${S.toolNames[app.tool.split(",")[0].trim()] ?? app.tool}…` : app.voice.text;
+    const level = p === "listening" ? app.voice.level : p === "speaking" ? outLevel() : 0;
+    const idleWave = p === "transcribing" || p === "thinking" ? 0.25 + 0.2 * Math.sin(T * 5) : 0;
+    [...bars.children].forEach((b, i) => {
+      const wob = 0.55 + 0.45 * Math.abs(Math.sin(T * (6 + i * 1.9) + i));
+      const tgt = Math.max(0.18, Math.min(1, level * 1.4 * wob + (idleWave ? idleWave * (0.6 + 0.4 * Math.sin(T * 4 + i)) : 0)));
+      lv[i] += (tgt - lv[i]) * Math.min(dt * 16, 1);
+      (b as HTMLElement).style.transform = `scaleY(${lv[i].toFixed(3)})`;
+    });
+    const pulse = 1 + Math.min(level, 1) * 0.28 + (idleWave ? 0.06 * Math.sin(T * 5) : 0);
+    orb.style.transform = `scale(${pulse.toFixed(3)})`;
   };
   return L;
 }

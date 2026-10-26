@@ -3,7 +3,7 @@ import { boot } from "./app";
 import { call } from "./ipc";
 import { Notch } from "./notch";
 import { aboutLayer } from "./views/about";
-import { bubbleLayer, hudLayer, tickerLayer } from "./views/compact";
+import { bubbleLayer, hudLayer, tickerLayer, voiceLayer } from "./views/compact";
 import { Header } from "./views/header";
 import { MascotView } from "./views/mascot";
 import { lyricsLayer, musicView } from "./views/music";
@@ -13,6 +13,7 @@ import { gotoTab, shelfView } from "./views/shelf";
 import { assistantView } from "./views/assistant";
 import { todoView } from "./views/todo";
 import { waterReminder, waterView } from "./views/water";
+import { initVoice, outLevel, toggleVoice } from "./voice";
 
 async function main(): Promise<void> {
   await boot();
@@ -24,6 +25,7 @@ async function main(): Promise<void> {
   const views = [musicView(n), pomoView(), waterView(), shelfView(n, () => gotoTab(3)), todoView(n), assistantView(n)];
   n.add(tickerLayer());
   n.add(bubbleLayer());
+  n.add(voiceLayer(outLevel, toggleVoice));
   n.add(hudLayer());
   n.add(panelLayer(views));
   n.add(lyricsLayer(n));
@@ -35,6 +37,7 @@ async function main(): Promise<void> {
     header.frame(dt, x);
   });
   window.addEventListener("halo-water-due", waterReminder);
+  initVoice();
   if (import.meta.env.DEV) {
     // Test: tiklamalarin hangi ogeye dustugunu terminale yaz.
     document.addEventListener("pointerdown", (e) => {

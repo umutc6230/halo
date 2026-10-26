@@ -5,6 +5,7 @@ import { I } from "../icons";
 import { call, invokeRaw } from "../ipc";
 import type { Notch } from "../notch";
 import { S } from "../strings";
+import { setVoice, toggleVoice, voiceTest } from "../voice";
 import { center, el, pos } from "./dom";
 import { renderMd } from "./md";
 import type { View } from "./panel";
@@ -15,7 +16,8 @@ interface ModelList { models: Model[]; fetched_at: number; stale: boolean; warni
 interface TestResult { ok: boolean; ms: number; cost?: number; reply: string; error?: string }
 interface Task { id: string; name: string; enabled: boolean; kind: string; at_ms?: number; every_ms?: number; expr?: string; message: string; next_ms?: number; last_status?: string }
 
-type Page = "chat" | "settings" | "models" | "tasks";
+type Page = "chat" | "settings" | "models" | "tasks" | "voice";
+interface TtsStatus { installed: boolean; running: boolean; ready: string[] }
 
 export const fmtCtx = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${Math.round(n / 1000)}K` : `${n}`);
 export const fmtPrice = (m: Pick<Model, "price_in" | "price_out">) =>
@@ -56,7 +58,10 @@ export function assistantView(n: Notch): View {
   input.maxLength = 4000;
   const send = el("button", "as-send", I.send) as HTMLButtonElement;
   send.type = "submit";
-  form.append(chip, input, send);
+  const mic = el("button", "as-mic", I.mic) as HTMLButtonElement;
+  mic.type = "button";
+  mic.onclick = () => toggleVoice();
+  form.append(chip, input, mic, send);
   chat.append(log, status, copy, gear, form);
   let files: string[] = [];
 
@@ -78,9 +83,10 @@ export function assistantView(n: Notch): View {
   const modelSub = pos(el("div", "as-sub"), 86, 89, 212, 12);
   const testB = pos(el("button", "pill sm"), 304, 70, 94, 20);
   const testSub = pos(el("div", "as-sub r"), 254, 89, 144, 12);
-  const tasksB = pos(el("button", "pill sm"), 86, 102, 120, 20);
-  const newB = pos(el("button", "pill sm"), 212, 102, 100, 20);
-  set.append(back, setTitle, lKey, lModel, lTasks, keyVal, keySub, keyInput, keyEdit, keyDel, modelBtn, modelSub, testB, testSub, tasksB, newB);
+  const tasksB = pos(el("button", "pill sm"), 86, 102, 96, 20);
+  const voiceB = pos(el("button", "pill sm"), 186, 102, 80, 20);
+  const newB = pos(el("button", "pill sm"), 270, 102, 100, 20);
+  set.append(back, setTitle, lKey, lModel, lTasks, keyVal, keySub, keyInput, keyEdit, keyDel, modelBtn, modelSub, testB, testSub, tasksB, voiceB, newB);
 
   // ---------------- model secici ----------------
   const pick = el("div", "as-page");
@@ -101,7 +107,47 @@ export function assistantView(n: Notch): View {
   const tnote = pos(el("div", "as-sub c"), 21.6, 60, 376.8, 40);
   tasks.append(back3, taskTitle, taskRefresh, tlist, tnote);
 
-  root.append(chat, set, pick, tasks);
+  // ---------------- ses ----------------
+  const vpage = el("div", "as-page");
+  const back4 = center(el("button", "circ", I.left), 30, 19.2, 22, 22);
+  const vTitle = pos(el("div", "w-set-title"), 45.6, 9.5);
+  const vl1 = label(48), vl2 = label(80), vl3 = label(112);
+  const replyB = pos(el("button", "pill sm"), 104, 38, 64, 20);
+  const hint = pos(el("div", "as-sub"), 176, 43, 222, 12);
+  const mA = pos(el("button", "pill sm"), 104, 70, 64, 20);
+  const mE = pos(el("button", "pill sm"), 172, 70, 54, 20);
+  const spM = center(el("button", "circ sm"), 248, 80, 20, 20);
+  const spV = center(el("div", "w-val"), 282, 80, 44, 18);
+  const spP = center(el("button", "circ sm"), 316, 80, 20, 20);
+  spM.textContent = "−";
+  spP.textContent = "+";
+  const listenB = pos(el("button", "pill sm"), 338, 70, 60, 20);
+  const ttsSt = pos(el("div", "as-val"), 104, 104, 140, 16);
+  const sttSt = pos(el("div", "as-sub"), 104, 119, 294, 12);
+  vpage.append(back4, vTitle, vl1, vl2, vl3, replyB, hint, mA, mE, spM, spV, spP, listenB, ttsSt, sttSt);
+  let tts: TtsStatus | null = null;
+  let ttsTimer = 0;
+  async function loadTts() {
+    window.clearTimeout(ttsTimer);
+    tts = (await call<TtsStatus>("tts_status")) ?? null;
+    paint();
+    // Isinirken durumu izle.
+    if (page === "voice" && tts?.running && !tts.ready.includes(app.settings.voiceModel)) ttsTimer = window.setTimeout(loadTts, 1500);
+  }
+  back4.onclick = () => go("settings");
+  voiceB.onclick = () => go("voice");
+  replyB.onclick = () => setVoice({ voiceReply: !app.settings.voiceReply });
+  mA.onclick = () => setVoice({ voiceModel: "antalia" });
+  mE.onclick = () => setVoice({ voiceModel: "ema" });
+  const speed = (d: number) => setVoice({ voiceSpeed: Math.round(Math.min(1.5, Math.max(0.7, app.settings.voiceSpeed + d)) * 10) / 10 });
+  spM.onclick = () => speed(-0.1);
+  spP.onclick = () => speed(0.1);
+  listenB.onclick = () => {
+    voiceTest();
+    window.setTimeout(loadTts, 800);
+  };
+
+  root.append(chat, set, pick, tasks, vpage);
 
   let key: KeyInfo | null = null;
   let editingKey = false;
@@ -117,6 +163,7 @@ export function assistantView(n: Notch): View {
     if (p === "settings") loadKey(true);
     if (p === "models") loadModels(false);
     if (p === "tasks") loadTasks();
+    if (p === "voice") loadTts();
     paint();
     window.dispatchEvent(new Event("halo-title"));
   };
@@ -264,6 +311,8 @@ export function assistantView(n: Notch): View {
     copy.title = S.copy;
     gear.title = S.asSettings;
     send.disabled = app.busy || !ready;
+    mic.title = S.micTitle;
+    mic.classList.toggle("on", app.voice.phase === "listening");
     form.classList.toggle("busy", app.busy);
     chip.textContent = files.join(", ");
     chip.style.display = files.length ? "" : "none";
@@ -304,6 +353,7 @@ export function assistantView(n: Notch): View {
     testSub.title = test?.reply ?? "";
     tasksB.innerHTML = `<i>${I.clock}</i><span>${S.tasks}</span>`;
     newB.textContent = S.newChat;
+    voiceB.innerHTML = `<i>${I.mic}</i><span>${S.voice}</span>`;
   }
 
   function paintList() {
@@ -367,15 +417,37 @@ export function assistantView(n: Notch): View {
     );
   }
 
+  function paintVoice() {
+    const st = app.settings;
+    vTitle.textContent = S.voice;
+    vl1.textContent = S.voiceReplyLabel;
+    vl2.textContent = S.voice;
+    vl3.textContent = S.ttsLabel;
+    replyB.textContent = st.voiceReply ? S.on : S.off;
+    replyB.classList.toggle("sel", st.voiceReply);
+    hint.textContent = S.hotkeyHint;
+    mA.textContent = "Antalia";
+    mE.textContent = "EMA";
+    mA.classList.toggle("sel", st.voiceModel === "antalia");
+    mE.classList.toggle("sel", st.voiceModel === "ema");
+    spV.textContent = `${st.voiceSpeed.toFixed(1)}x`;
+    listenB.textContent = S.listenTest;
+    ttsSt.textContent = !tts ? "…" : !tts.installed ? S.ttsMissing : !tts.running ? S.ttsIdle : tts.ready.includes(st.voiceModel) ? S.ttsReady : S.ttsWarming;
+    ttsSt.classList.toggle("warn", !!tts && !tts.installed);
+    sttSt.textContent = S.sttInfo;
+  }
+
   function paint() {
     chat.style.display = page === "chat" ? "" : "none";
     set.style.display = page === "settings" ? "" : "none";
     pick.style.display = page === "models" ? "" : "none";
     tasks.style.display = page === "tasks" ? "" : "none";
+    vpage.style.display = page === "voice" ? "" : "none";
     if (page === "chat") paintChat();
     if (page === "settings") paintSettings();
     if (page === "models") paintList();
     if (page === "tasks") paintTasks();
+    if (page === "voice") paintVoice();
   }
 
   copy.onclick = () => {
@@ -404,6 +476,7 @@ export function assistantView(n: Notch): View {
   });
 
   watch("assistant", paint);
+  watch("voice", () => page === "chat" && paint());
   watch("settings", paint);
   // Model adi ve fiyati icin liste (cache'ten, ag yoksa sessiz).
   invokeRaw<ModelList>("or_models", { refresh: false }).then((l) => ((models = l), paint())).catch(() => {});

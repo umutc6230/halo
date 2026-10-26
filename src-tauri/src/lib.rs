@@ -12,6 +12,7 @@ mod shelf;
 mod store;
 mod system;
 mod tray;
+mod voice;
 mod window;
 
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -92,6 +93,12 @@ pub fn run() {
             openrouter::or_key_clear,
             openrouter::or_models,
             openrouter::or_test,
+            voice::voice_listen,
+            voice::voice_stop_listen,
+            voice::tts_status,
+            voice::tts_start,
+            voice::tts_say,
+            voice::tts_stop,
             resync,
             debug_log,
             app_version,
@@ -109,6 +116,7 @@ pub fn run() {
             system::start_peak(handle.clone());
             peripherals::start(handle.clone());
             assistant::start(&handle);
+            voice::start_hotkey(handle.clone());
             media::start(handle);
             Ok(())
         })

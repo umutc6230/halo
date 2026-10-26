@@ -68,9 +68,14 @@ export interface Settings {
   pet: boolean; // maskot
   lang: Lang;
   tab: number;
+  voiceReply: boolean; // sesli sorulana sesli cevap (ve hatirlatmalari oku)
+  voiceModel: "antalia" | "ema";
+  voiceSpeed: number;
 }
 
-type Key = "media" | "lyrics" | "battery" | "water" | "pomo" | "todo" | "shelf" | "notice" | "hud" | "settings" | "fullscreen" | "assistant";
+export type VoicePhase = "idle" | "listening" | "transcribing" | "thinking" | "speaking" | "info";
+
+type Key = "media" | "lyrics" | "battery" | "water" | "pomo" | "todo" | "shelf" | "notice" | "hud" | "settings" | "fullscreen" | "assistant" | "voice";
 
 export interface Chat {
   role: "user" | "assistant";
@@ -119,7 +124,8 @@ export const app = {
   todo: [] as Task[],
   shelf: [] as ShelfItem[],
   notices: [] as Notice[],
-  settings: { minimal: false, pet: true, lang: "tr", tab: 0 } as Settings,
+  settings: { minimal: false, pet: true, lang: "tr", tab: 0, voiceReply: true, voiceModel: "antalia", voiceSpeed: 1 } as Settings,
+  voice: { phase: "idle" as VoicePhase, level: 0, text: "" },
   cursor: { x: -1000, y: -1000 }, // pencereye gore imlec (maskot bakisi icin)
 };
 
@@ -367,6 +373,9 @@ export async function pollAssistant(): Promise<void> {
   pollTimer = window.setTimeout(pollAssistant, app.assistant.connected || !app.assistant.has_key ? 30_000 : 1500);
 }
 
+/** Ses denetleyicisinin (voice.ts) cevaplara baglanma noktasi. */
+export const replyHooks: { delta?: (text: string) => void; cron?: (text: string) => void } = {};
+
 const cronText = new Map<string, string>();
 let turnDone: ((text?: string) => void) | null = null;
 let turnTimer = 0;
@@ -391,6 +400,7 @@ function onCron(e: AsstEvent): void {
   app.chat.push({ role: "assistant", text, cron: true });
   app.chat = app.chat.slice(-20);
   play("task");
+  replyHooks.cron?.(text);
   const key = `cron:${e.turn}`;
   notify({
     key, icon: "spark", color: "#7B4BFF", light: "#B49BFF", style: "ripple", title: S.reminder, sub: text.replace(/\s+/g, " ").slice(0, 90),
@@ -407,6 +417,7 @@ function onAssistant(e: AsstEvent): void {
     if (last?.role === "assistant" && !last.error && app.busy) last.text += e.text;
     else app.chat.push({ role: "assistant", text: e.text });
     app.tool = "";
+    replyHooks.delta?.(e.text);
   } else if (e.kind === "tool") {
     app.tool = e.text;
   } else {

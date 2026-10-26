@@ -1376,3 +1376,75 @@ button.as-row:hover {
 .pill.sm.sel {
   background: var(--blue-d);
 }
+
+/* ---- Ses karti ---- */
+.vc-orb {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 35% 30%, #6fd6ff 0%, #2d5bff 55%, #7b4bff 100%);
+  box-shadow: 0 0 14px rgba(77, 120, 255, 0.55);
+  color: #fff;
+  will-change: transform;
+}
+.vc-orb[data-phase="info"] {
+  background: radial-gradient(circle at 35% 30%, #4a4a4a 0%, #262626 100%);
+  box-shadow: none;
+}
+.vc-orb i {
+  display: grid;
+  place-items: center;
+}
+.vc-orb svg {
+  width: 17px;
+  height: 17px;
+}
+.vc-orb[data-phase="transcribing"] i,
+.vc-orb[data-phase="thinking"] i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  animation: vc-spin 0.9s linear infinite;
+}
+@keyframes vc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.vc-bars {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.vc-bars i {
+  width: 4px;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #6fd6ff, #7b4bff);
+  transform: scaleY(0.18);
+  will-change: transform;
+}
+.as-mic {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-right: 2px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--sub);
+}
+.as-mic:hover {
+  color: var(--txt);
+  background: var(--btn-hi);
+}
+.as-mic svg {
+  width: 14px;
+  height: 14px;
+}
+.as-mic.on {
+  color: #fff;
+  background: #2d5bff;
+}

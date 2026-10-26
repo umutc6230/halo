@@ -85,6 +85,7 @@ export class Notch {
   }
 
   base(): St {
+    if (app.voice.phase !== "idle") return St.Bubble; // sesli asistan karti
     if (app.notices.length) return St.Bubble;
     if (this.hudActive()) return St.Hud;
     if (app.fullscreen) return St.Line;
