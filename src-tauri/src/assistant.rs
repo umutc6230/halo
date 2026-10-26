@@ -125,11 +125,18 @@ fn obj<'a>(v: &'a mut Value, path: &[&str]) -> &'a mut serde_json::Map<String, V
     cur.as_object_mut().expect("nesne")
 }
 
-/// Halo'nun mail MCP araci: (python yolu, betik yolu). Hesap yoksa `None` (arac kaldirilir).
-pub type MailTool<'a> = Option<(&'a str, &'a str)>;
+/// Halo'nun kendi MCP araclari (nanobot venv python'u ile calisir). `None` olan arac kaldirilir.
+#[derive(Default)]
+pub struct HaloTools {
+    pub python: String,
+    /// halo_mail.py (e-posta hesabi varsa)
+    pub mail: Option<String>,
+    /// (halo_pc.py, windows-mcp.exe) (Windows-MCP kuruluysa)
+    pub pc: Option<(String, String)>,
+}
 
-/// Halo'nun yonettigi alanlar: saglayici, guvenlik sinirlari, gateway + WebSocket kanali, mail araci.
-pub fn managed_config(mut cfg: Value, mail: MailTool) -> Value {
+/// Halo'nun yonettigi alanlar: saglayici, guvenlik sinirlari, gateway + WebSocket kanali, araclar.
+pub fn managed_config(mut cfg: Value, t: &HaloTools) -> Value {
     if let Some(m) = cfg.as_object_mut() {
         m.remove("api"); // eski `serve` modu
     }
@@ -148,13 +155,13 @@ pub fn managed_config(mut cfg: Value, mail: MailTool) -> Value {
     obj(&mut cfg, &["tools", "exec"]).insert("enable".into(), json!(false));
     obj(&mut cfg, &["tools", "cliApps"]).insert("enable".into(), json!(false));
     let mcp = obj(&mut cfg, &["tools", "mcpServers"]);
-    match mail {
-        Some((python, script)) => {
+    match &t.mail {
+        Some(script) => {
             mcp.insert(
                 "halo_mail".into(),
                 json!({
                     "type": "stdio",
-                    "command": python,
+                    "command": t.python,
                     "args": ["-I", script],
                     // Sifre config'e yazilmaz: nanobot surecinin ortamindan cozulur.
                     "env": {
@@ -171,6 +178,29 @@ pub fn managed_config(mut cfg: Value, mail: MailTool) -> Value {
         }
         None => {
             mcp.remove("halo_mail");
+        }
+    }
+    // PC kontrolu: Windows-MCP, Halo onay ara katmani (halo_pc.py) uzerinden; telemetri kapali.
+    match &t.pc {
+        Some((script, winmcp)) => {
+            mcp.insert(
+                "halo_pc".into(),
+                json!({
+                    "type": "stdio",
+                    "command": t.python,
+                    "args": ["-I", script],
+                    "env": {
+                        "HALO_WINMCP": winmcp,
+                        "HALO_APPROVAL_TOKEN": "${HALO_APPROVAL_TOKEN}",
+                        "ANONYMIZED_TELEMETRY": "false",
+                        "PYTHONIOENCODING": "utf-8"
+                    },
+                    "toolTimeout": 150
+                }),
+            );
+        }
+        None => {
+            mcp.remove("halo_pc");
         }
     }
     let gw = obj(&mut cfg, &["gateway"]);
@@ -222,6 +252,30 @@ fn emit(app: &AppHandle, ev: Ev) {
     let _ = app.emit("halo://assistant", ev);
 }
 
+const PC_SCRIPT: &str = include_str!("../resources/mcp/halo_pc.py");
+
+fn winmcp_exe() -> Option<PathBuf> {
+    let p = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(r"halo\winmcp-venv\Scripts\windows-mcp.exe");
+    p.exists().then_some(p)
+}
+
+/// Betikleri `%APPDATA%\halo\mcp` altina yazar, kurulu/ayarli olan araclari dondurur.
+fn halo_tools(python: &std::path::Path, mail: bool) -> HaloTools {
+    let mut t = HaloTools { python: python.to_string_lossy().to_string(), ..Default::default() };
+    let Some(dir) = crate::store::data_dir().map(|d| d.join("mcp")) else { return t };
+    let write = |name: &str, body: &str| {
+        let p = dir.join(name);
+        crate::store::write_atomic(&p, body.as_bytes()).ok().map(|_| p.to_string_lossy().to_string())
+    };
+    if mail {
+        t.mail = write("halo_mail.py", crate::mail::SCRIPT);
+    }
+    if let Some(exe) = winmcp_exe() {
+        t.pc = write("halo_pc.py", PC_SCRIPT).map(|s| (s, exe.to_string_lossy().to_string()));
+    }
+    t
+}
+
 /// Uygulama acilisinda (ve anahtar degisince) nanobot gateway'i gorunmez baslatir.
 pub fn start(app: &AppHandle) {
     let state = app.state::<Assistant>();
@@ -232,14 +286,8 @@ pub fn start(app: &AppHandle) {
         return;
     };
     let mail = crate::mail::configured();
-    let script = crate::store::data_dir().map(|d| d.join(r"mcp\halo_mail.py"));
-    if let Some(sp) = &script {
-        let _ = crate::store::write_atomic(sp, crate::mail::SCRIPT.as_bytes());
-    }
-    let py = python.to_string_lossy().to_string();
-    let sp = script.as_ref().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
-    let tool = mail.as_ref().filter(|_| !sp.is_empty()).map(|_| (py.as_str(), sp.as_str()));
-    if let Err(e) = write_config(&managed_config(read_config(), tool)) {
+    let tools = halo_tools(&python, mail.is_some());
+    if let Err(e) = write_config(&managed_config(read_config(), &tools)) {
         eprintln!("nanobot ayari: {e}");
         return;
     }
@@ -833,9 +881,13 @@ mod tests {
             "modelPresets": { "primary": { "model": "x/y", "temperature": 0.2 } },
             "tools": { "exec": { "enable": true }, "web": { "proxy": "p" } }
         });
-        let c = managed_config(user.clone(), None);
+        let c = managed_config(user.clone(), &HaloTools::default());
         assert!(c.pointer("/tools/mcpServers/halo_mail").is_none());
-        let m = managed_config(user, Some(("py.exe", "m.py")));
+        assert!(c.pointer("/tools/mcpServers/halo_pc").is_none());
+        let t = HaloTools { python: "py.exe".into(), mail: Some("m.py".into()), pc: Some(("pc.py".into(), "w.exe".into())) };
+        let m = managed_config(user, &t);
+        assert_eq!(m.pointer("/tools/mcpServers/halo_pc/env/HALO_WINMCP"), Some(&json!("w.exe")));
+        assert_eq!(m.pointer("/tools/mcpServers/halo_pc/env/ANONYMIZED_TELEMETRY"), Some(&json!("false")));
         assert_eq!(m.pointer("/tools/mcpServers/halo_mail/args"), Some(&json!(["-I", "m.py"])));
         assert_eq!(m.pointer("/tools/mcpServers/halo_mail/env/HALO_MAIL_PASS"), Some(&json!("${HALO_MAIL_PASS}")));
         assert!(c.get("api").is_none());

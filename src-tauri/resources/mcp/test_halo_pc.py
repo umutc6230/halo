@@ -1,0 +1,78 @@
+"""halo_pc onay politikasi testleri."""
+
+from __future__ import annotations
+
+import asyncio
+
+import halo_pc as pc
+import pytest
+
+
+@pytest.mark.parametrize(
+    ("name", "args", "level"),
+    [
+        ("Snapshot", {}, pc.FREE),
+        ("Scrape", {"url": "https://x"}, pc.FREE),
+        ("FileSystem", {"mode": "read", "path": "a"}, pc.FREE),
+        ("FileSystem", {"mode": "delete", "path": "a"}, pc.ALWAYS),
+        ("FileSystem", {"mode": "write", "path": "a"}, pc.ALWAYS),
+        ("Registry", {"mode": "get"}, pc.FREE),
+        ("Registry", {"mode": "set"}, pc.ALWAYS),
+        ("Process", {"mode": "list"}, pc.FREE),
+        ("Process", {"mode": "kill", "name": "x"}, pc.ALWAYS),
+        ("Clipboard", {"mode": "get"}, pc.FREE),
+        ("Clipboard", {"mode": "set"}, pc.SESSION),
+        ("Click", {"loc": [1, 2]}, pc.SESSION),
+        ("Type", {"text": "a"}, pc.SESSION),
+        ("App", {"mode": "launch", "name": "notepad"}, pc.SESSION),
+        ("App", {"mode": "launch_executable", "executable": "x.exe"}, pc.ALWAYS),
+        ("PowerShell", {"command": "dir"}, pc.ALWAYS),
+        ("YeniBilinmeyen", {}, pc.ALWAYS),
+    ],
+)
+def test_classify(name, args, level):
+    assert pc.classify(name, args) == level
+
+
+def test_describe_shows_command_and_paths():
+    assert pc.describe("PowerShell", {"command": "Remove-Item x"})[1] == "Remove-Item x"
+    assert (
+        pc.describe("FileSystem", {"mode": "move", "path": "a", "destination": "b"})[1] == "a -> b"
+    )
+    assert pc.describe("Registry", {"mode": "set", "path": "HKCU\\X", "name": "n", "value": 1})[
+        1
+    ] == ("HKCU\\X\\n = 1")
+    assert pc.describe("Process", {"mode": "kill", "pid": 42})[1] == "42"
+    assert pc.describe("App", {"mode": "launch_executable", "executable": "a.exe", "args": ["-x"]})[
+        1
+    ] == ("a.exe -x")
+    assert "notepad" in pc.describe("App", {"mode": "launch", "name": "notepad"})[1]
+    assert "Click" in pc.describe("Click", {"loc": [1, 2], "ctx": None})[1]
+
+
+def test_gate_session_window(monkeypatch):
+    asked = []
+    monkeypatch.setattr(pc, "approve", lambda t, d: asked.append(t) or True)
+    monkeypatch.setattr(pc, "_session_until", 0.0)
+    assert asyncio.run(pc.gate("Snapshot", {}, now=100)) is None
+    assert asked == []
+    assert asyncio.run(pc.gate("Click", {}, now=100)) is None
+    assert asyncio.run(pc.gate("Type", {}, now=200)) is None  # 5 dk icinde tekrar sorulmaz
+    assert len(asked) == 1
+    assert asyncio.run(pc.gate("PowerShell", {"command": "dir"}, now=210)) is None
+    assert len(asked) == 2  # her seferinde sorulur
+    assert asyncio.run(pc.gate("Click", {}, now=100 + pc.SESSION_SECONDS + 1)) is None
+    assert len(asked) == 3  # sure dolunca yeniden
+
+
+def test_gate_denied(monkeypatch):
+    monkeypatch.setattr(pc, "approve", lambda t, d: False)
+    monkeypatch.setattr(pc, "_session_until", 0.0)
+    msg = asyncio.run(pc.gate("Process", {"mode": "kill", "name": "x"}, now=1))
+    assert "onaylamadi" in msg
+    assert pc._session_until == 0.0
+
+
+def test_approve_without_token(monkeypatch):
+    monkeypatch.setenv("HALO_APPROVAL_TOKEN", "")
+    assert pc.approve("t", "d") is False
