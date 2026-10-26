@@ -3,6 +3,7 @@
 import { app, watch } from "../app";
 import { St } from "../geometry";
 import { I } from "../icons";
+import { call } from "../ipc";
 import { pomoProgress } from "../logic";
 import { clock, dateLabel } from "../strings";
 import type { Notch } from "../notch";
@@ -17,6 +18,9 @@ export class Header {
   private date = el("div", "hdr-date");
   private time = el("div", "hdr-time");
   private ball = el("div", "pomo-ball");
+  private bars = el("div", "idle-bars");
+  private barLv = [0, 0, 0, 0, 0];
+  private peakOn = false;
   private ringSvg: SVGPathElement;
   private ballWave: SVGPathElement;
   private phase = 0;
@@ -28,7 +32,8 @@ export class Header {
     this.ball.innerHTML = `<svg viewBox="0 0 20 20"><defs><clipPath id="ballc"><circle cx="10" cy="10" r="9"/></clipPath></defs>` +
       `<circle cx="10" cy="10" r="9.3" class="shell"/><g clip-path="url(#ballc)"><path class="wave"/></g><circle cx="10" cy="10" r="9" class="gloss"/></svg>`;
     this.ballWave = this.ball.querySelector(".wave") as SVGPathElement;
-    this.root.append(this.ring, this.date, this.time, this.ball);
+    for (let i = 0; i < 5; i++) this.bars.append(el("i"));
+    this.root.append(this.ring, this.date, this.time, this.ball, this.bars);
     clip.appendChild(this.root);
     watch("battery", () => this.text());
     watch("settings", () => this.text());
@@ -67,12 +72,30 @@ export class Header {
     const tw = this.time.offsetWidth;
     const tx = lerp(WIN_W / 2 - tw / 2, left + (w / 420) * 269.6, t);
     const ty = lerp(n.hNow / 2, 17.6, t);
-    const fs = lerp(15, 12, t);
+    const fs = lerp(16, 12, t);
     this.time.style.fontSize = `${fs}px`;
     this.time.style.transform = `translate(${tx}px, ${ty - fs * 0.48}px)`;
 
     this.date.style.opacity = Math.min(Math.max((t - 0.35) / 0.5, 0), 1).toFixed(3);
     this.date.style.transform = `translate(${left + (w / 420) * 164}px, ${17.6 - 8.2}px)`;
+
+    // Muzik calarken (soz yokken) kapsulun saginda canli ses dalgasi (site: .bars, x=131).
+    const wave = app.media.playing && !app.pomo.running && t < 0.5;
+    if (wave !== this.peakOn) {
+      this.peakOn = wave;
+      call("set_peak", { on: wave });
+    }
+    this.bars.style.opacity = wave ? String(1 - t * 2) : "0";
+    if (wave) {
+      this.phase += dt;
+      const p = Math.min(app.peak * 1.6, 1);
+      [...this.bars.children].forEach((b, i) => {
+        const tgt = 0.3 + 0.7 * p * (0.55 + 0.45 * Math.abs(Math.sin(this.phase * (5 + i * 1.7) + i)));
+        this.barLv[i] += (tgt - this.barLv[i]) * Math.min(dt * 18, 1);
+        (b as HTMLElement).style.transform = `scaleY(${this.barLv[i].toFixed(3)})`;
+      });
+      this.bars.style.transform = `translate(${WIN_W - left - 19 - 9}px, ${n.hNow / 2 - 7}px)`;
+    }
 
     // Pomodoro kuresi: sayac calisirken kapsulun sagina eklenir.
     const ballOn = app.pomo.running && t < 0.5;

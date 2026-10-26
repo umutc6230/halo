@@ -1,8 +1,11 @@
 //! Halo (Tauri v2): ekranin ust ortasinda yasayan notch.
 
+mod assistant;
 mod autostart;
+mod drag;
 mod lyrics;
 mod media;
+mod peripherals;
 mod shelf;
 mod store;
 mod system;
@@ -58,6 +61,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|_app, _args, _cwd| {}))
         .plugin(tauri_plugin_opener::init())
         .manage(window::WinState::default())
+        .manage(assistant::Assistant::default())
         .manage(tray::TrayState(Mutex::new(None)))
         .invoke_handler(tauri::generate_handler![
             window::set_hit_rect,
@@ -69,10 +73,14 @@ pub fn run() {
             shelf::shelf_list,
             shelf::shelf_add,
             shelf::shelf_open,
+            shelf::shelf_drag,
+            system::set_peak,
             shelf::shelf_remove,
             shelf::shelf_clear,
             tray::tray_sync,
             open_link,
+            assistant::assistant_status,
+            assistant::assistant_send,
             resync,
             debug_log,
             app_version,
@@ -87,9 +95,17 @@ pub fn run() {
             tray::setup(&handle)?;
             window::start(handle.clone());
             system::start(handle.clone());
+            system::start_peak(handle.clone());
+            peripherals::start(handle.clone());
+            assistant::start(&handle);
             media::start(handle);
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("Halo baslatilamadi");
+        .build(tauri::generate_context!())
+        .expect("Halo baslatilamadi")
+        .run(|app, ev| {
+            if let tauri::RunEvent::Exit = ev {
+                assistant::stop(app);
+            }
+        });
 }

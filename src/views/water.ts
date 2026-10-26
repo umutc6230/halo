@@ -2,6 +2,7 @@
 import { app, dismiss, emit, notify, save, watch } from "../app";
 import { I } from "../icons";
 import { drink, firstReminder, minuteOfDay, SNOOZE_MIN, waterPlan } from "../logic";
+import { play } from "../sound";
 import { S } from "../strings";
 import { arc, center, el, pos } from "./dom";
 import type { View } from "./panel";
@@ -15,16 +16,17 @@ export function doDrink(): void {
   emit("water");
   if (refill) {
     notify({
-      key: "refill", icon: "drop", color: BLUE, light: "#66D8FC", title: S.timeToRefill, sub: S.bottleEmpty,
+      key: "refill", icon: "drop", color: BLUE, light: "#66D8FC", style: "ripple", title: S.timeToRefill, sub: S.bottleEmpty,
       actions: [{ label: S.ok, primary: true, run: () => dismiss("refill") }], ttl: 8,
     });
   }
 }
 
 export function waterReminder(): void {
+  play("water");
   const plan = waterPlan(app.waterCfg);
   notify({
-    key: "water", icon: "drop", color: BLUE, light: "#66D8FC", title: S.timeToDrink, sub: `${S.stayHydrated} · ${plan.sip} ml`,
+    key: "water", icon: "drop", color: BLUE, light: "#66D8FC", style: "ripple", title: S.timeToDrink, sub: `${S.stayHydrated} · ${plan.sip} ml`,
     actions: [
       {
         label: S.snooze,
@@ -67,7 +69,8 @@ export function waterView(): View {
   const chart = pos(el("div", "w-chart"), 216, 44, 160, 82);
   main.append(amount, toggle, info, bar, drinkB, setB, vdiv, pages, gauge, chart);
   let page = 0;
-  pd.forEach((d, i) => (d.onclick = () => ((page = i), paint())));
+  let grow = false;
+  pd.forEach((d, i) => (d.onclick = () => ((grow = i === 1 && page !== 1), (page = i), paint())));
 
   // ---- ayarlar ----
   const back = center(el("button", "circ", I.left), 30, 19.2, 22, 22);
@@ -175,7 +178,13 @@ export function waterView(): View {
       const hr = h0 + i;
       const col = pos(el("div", "w-col"), i * gw + 2, 8, gw - 4, 56);
       const f = el("div", "fill");
-      f.style.height = `${Math.min(d.hours[hr] / maxMl, 1) * 100}%`;
+      const target = `${Math.min(d.hours[hr] / maxMl, 1) * 100}%`;
+      if (grow) {
+        // Site demosu: "sifirdan, sirayla, yay sekmesiyle buyur (uygulamadaki gibi)".
+        f.style.height = "0%";
+        f.style.transitionDelay = `${i * 40}ms`;
+        requestAnimationFrame(() => requestAnimationFrame(() => (f.style.height = target)));
+      } else f.style.height = target;
       col.append(f);
       chart.append(col);
       if ((hr - h0) % 3 === 1 || n <= 4) {
@@ -189,6 +198,7 @@ export function waterView(): View {
         chart.append(tip);
       }
     }
+    grow = false;
     ["500", "250", "0 ml"].forEach((t, i) => {
       const a = pos(el("div", "w-axis y"), 128, 4 + i * 28);
       a.textContent = t;

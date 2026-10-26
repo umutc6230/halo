@@ -1,5 +1,5 @@
 // Uygulama durumu: Rust olaylarindan beslenir, gorunumler buradan okur. Kayitlar diske atomik yazilir.
-import { call, on } from "./ipc";
+import { call, invokeRaw, on } from "./ipc";
 import {
   WATER_DEFAULT,
   dayKey,
@@ -14,6 +14,7 @@ import {
   type WaterCfg,
   type WaterDay,
 } from "./logic";
+import { play } from "./sound";
 import { S, setLang, type Lang } from "./strings";
 
 export interface Media {
@@ -53,6 +54,9 @@ export interface Notice {
   icon: string;
   color: string; // vurgu rengi
   light?: string; // ikon ve birincil buton yazisi (yoksa vurgu rengi)
+  /** ripple: su/gorev/pomodoro hatirlatmalari (dalga halkalari); ring: sarj/bt/ag (dolan yay). */
+  style?: "ripple" | "ring";
+  ring?: number; // ring stilinde dolum 0..1
   title: string;
   sub: string;
   actions: { label: string; primary?: boolean; run: () => void }[];
@@ -66,7 +70,13 @@ export interface Settings {
   tab: number;
 }
 
-type Key = "media" | "lyrics" | "battery" | "water" | "pomo" | "todo" | "shelf" | "notice" | "hud" | "settings" | "fullscreen";
+type Key = "media" | "lyrics" | "battery" | "water" | "pomo" | "todo" | "shelf" | "notice" | "hud" | "settings" | "fullscreen" | "assistant";
+
+export interface Chat {
+  role: "user" | "assistant";
+  text: string;
+  error?: boolean;
+}
 
 const subs = new Map<Key, Set<() => void>>();
 export function watch(k: Key, cb: () => void): void {
@@ -87,7 +97,12 @@ export const app = {
   volume: { level: 0, muted: false },
   caps: false,
   fullscreen: false,
-  hud: null as null | { kind: "volume" | "caps"; until: number },
+  hud: null as null | { kind: "volume" | "caps" | "lang"; until: number },
+  kbd: "", // klavye dili (tr-TR)
+  peak: 0, // cikis sesi tepe seviyesi (canli ses dalgasi)
+  chat: [] as Chat[],
+  busy: false, // asistan cevap uretiyor
+  assistant: { installed: false, ready: false },
   waterCfg: { ...WATER_DEFAULT } as WaterCfg,
   waterDay: freshDay(new Date(), WATER_DEFAULT) as WaterDay,
   pomo: pomoNew() as Pomo,
@@ -186,6 +201,33 @@ export async function boot(): Promise<void> {
     showHud("caps");
   }));
   ready.push(on<null>("halo://input", () => window.dispatchEvent(new Event("halo-input"))));
+  ready.push(on<number>("halo://peak", (p) => (app.peak = p)));
+  ready.push(on<string>("halo://kbd", (k) => {
+    app.kbd = k;
+    showHud("lang");
+  }));
+  ready.push(on<{ name: string; connected: boolean; battery: number | null }>("halo://bt", (b) => {
+    const pct = b.battery ?? null;
+    notify({
+      key: "bt", icon: "bt", color: "#5EC2FF", style: "ring", ring: b.connected ? (pct ?? 100) / 100 : 0,
+      title: b.name, sub: b.connected ? (pct !== null ? `${S.btConnected} · %${pct}` : S.btConnected) : S.btDisconnected,
+      actions: [], ttl: 4,
+    });
+  }));
+  ready.push(on<{ state: string; name: string; wifi: boolean }>("halo://net", (n) => {
+    const up = n.state === "online";
+    notify({
+      key: "net", icon: up || n.state === "limited" ? "wifi" : "wifiOff", color: up ? "#5EC2FF" : "#FC4E4E", style: "ring",
+      ring: up ? 1 : n.state === "limited" ? 0.4 : 0, title: n.name || S.network,
+      sub: up ? S.netConnected : n.state === "limited" ? S.netLimited : S.netOffline, actions: [], ttl: 4,
+    });
+  }));
+  ready.push(on<{ session: string; delta: string }>("halo://assistant", (d) => {
+    const last = app.chat[app.chat.length - 1];
+    if (last?.role === "assistant" && app.busy) last.text += d.delta;
+    else app.chat.push({ role: "assistant", text: d.delta });
+    emit("assistant");
+  }));
   ready.push(on<{ x: number; y: number }>("halo://cursor", (c) => (app.cursor = c)));
   ready.push(on<boolean>("halo://fullscreen", (f) => {
     app.fullscreen = f;
@@ -216,10 +258,11 @@ export async function boot(): Promise<void> {
 
   await Promise.all(ready);
   call("resync");
+  pollAssistant();
   setInterval(everySecond, 1000);
 }
 
-function showHud(kind: "volume" | "caps"): void {
+function showHud(kind: "volume" | "caps" | "lang"): void {
   app.hud = { kind, until: performance.now() + 1400 };
   emit("hud");
 }
@@ -228,17 +271,16 @@ let batteryBooted = false;
 function batteryNotice(prev: Battery, b: Battery): void {
   if (!batteryBooted) return void (batteryBooted = true);
   if (!b.has_battery) return;
-  const green = "#1EFC54";
   const red = "#FC4E4E";
   if (b.charging !== prev.charging) {
-    if (b.charging) notify({ key: "battery", icon: "bolt", color: green, title: S.charging, sub: S.chargerConnected, actions: [], ttl: 3 });
-    else notify({ key: "battery", icon: "bolt", color: "#FEFEFE", title: S.unplugged, sub: `%${b.percent}`, actions: [], ttl: 3 });
+    if (b.charging) notify({ key: "battery", icon: "bolt", color: "#33E07A", style: "ring", ring: b.percent / 100, title: S.charging, sub: S.chargerConnected, actions: [], ttl: 3 });
+    else notify({ key: "battery", icon: "bolt", color: "#FEFEFE", style: "ring", ring: b.percent / 100, title: S.unplugged, sub: `%${b.percent}`, actions: [], ttl: 3 });
   } else if (!b.charging && prev.percent > 20 && b.percent <= 20) {
-    notify({ key: "battery", icon: "bolt", color: red, title: S.lowBattery, sub: S.plugSoon, actions: [], ttl: 5 });
+    notify({ key: "battery", icon: "bolt", color: red, style: "ring", ring: b.percent / 100, title: S.lowBattery, sub: S.plugSoon, actions: [], ttl: 5 });
   } else if (!b.charging && prev.percent > 10 && b.percent <= 10) {
-    notify({ key: "battery", icon: "bolt", color: red, title: S.critical, sub: S.plugNow, actions: [], ttl: 6 });
+    notify({ key: "battery", icon: "bolt", color: red, style: "ring", ring: b.percent / 100, title: S.critical, sub: S.plugNow, actions: [], ttl: 6 });
   } else if (b.charging && prev.percent < 100 && b.percent >= 100) {
-    notify({ key: "battery", icon: "bolt", color: green, title: S.full, sub: S.unplug, actions: [], ttl: 4 });
+    notify({ key: "battery", icon: "bolt", color: "#33E07A", style: "ring", ring: 1, title: S.full, sub: S.unplug, actions: [], ttl: 4 });
   }
 }
 
@@ -283,7 +325,8 @@ function everySecond(): void {
   const done = pomoTick(app.pomo, Date.now());
   if (done) {
     const [title, sub] = POMO_DONE[done]();
-    notify({ key: "pomo", icon: "stopwatch", color: "#FC4E4E", title, sub, actions: [{ label: S.ok, primary: true, run: () => dismiss("pomo") }], ttl: 8 });
+    play(done === "focus" ? "focusDone" : done === "long" ? "longDone" : "breakDone");
+    notify({ key: "pomo", icon: "stopwatch", color: "#FC4E4E", style: "ripple", title, sub, actions: [{ label: S.ok, primary: true, run: () => dismiss("pomo") }], ttl: 8 });
     save.pomo();
   }
   if (app.pomo.running || done) emit("pomo");
@@ -299,8 +342,39 @@ function everySecond(): void {
     if (!t.done && !t.notified && t.start && t.start === hm) {
       t.notified = true;
       save.todo();
-      notify({ key: `task${t.id}`, icon: "checklist", color: "#30C654", title: S.taskTime, sub: t.title, actions: [{ label: S.ok, primary: true, run: () => dismiss(`task${t.id}`) }], ttl: 10 });
+      play("task");
+      notify({ key: `task${t.id}`, icon: "checklist", style: "ripple", color: "#30C654", title: S.taskTime, sub: t.title, actions: [{ label: S.ok, primary: true, run: () => dismiss(`task${t.id}`) }], ttl: 10 });
     }
   }
   emit("battery"); // saat etiketi her dakika yenilensin diye basliklar dinler
+}
+
+// ---------- asistan ----------
+async function pollAssistant(): Promise<void> {
+  const st = await call<{ installed: boolean; ready: boolean }>("assistant_status");
+  if (st) app.assistant = st;
+  emit("assistant");
+  // nanobot acilisi birkac sn surer: hazir olana kadar sik, sonra seyrek yokla.
+  window.setTimeout(pollAssistant, app.assistant.ready ? 30_000 : 1500);
+}
+
+/** Asistana mesaj (istege bagli raf dosyalariyla) gonderir. */
+export async function ask(text: string, files: string[] = [], session = "halo-main"): Promise<string | undefined> {
+  if (app.busy || !text.trim()) return;
+  app.chat.push({ role: "user", text: files.length ? `${text}  [${files.join(", ")}]` : text });
+  app.busy = true;
+  emit("assistant");
+  try {
+    const out = await invokeRaw<string>("assistant_send", { session, text, files });
+    const last = app.chat[app.chat.length - 1];
+    if (last?.role !== "assistant") app.chat.push({ role: "assistant", text: out });
+    else if (!last.text) last.text = out;
+    return out;
+  } catch (e) {
+    app.chat.push({ role: "assistant", text: String(e), error: true });
+  } finally {
+    app.busy = false;
+    app.chat = app.chat.slice(-20);
+    emit("assistant");
+  }
 }

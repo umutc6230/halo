@@ -437,19 +437,60 @@ svg {
 }
 
 /* ---------- bildirim ---------- */
-.bb-ring {
+.bb-ico {
   --c: var(--blue);
   --l: var(--c);
-  border-radius: 50%;
-  border: 2px solid color-mix(in srgb, var(--c) 28%, #000);
+}
+.bb-ico > * {
+  position: absolute;
+  inset: 0;
+}
+.bb-ico svg {
+  overflow: visible;
+}
+.bb-rip circle {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.6;
+  opacity: 0;
+}
+.bb-ring2 {
+  transform: rotate(-90deg);
+  display: none;
+}
+.bb-ring2 .track {
+  fill: none;
+  stroke: color-mix(in srgb, var(--c) 28%, transparent);
+  stroke-width: 5;
+}
+.bb-ring2 .arc {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s;
+}
+.bb-ico[data-style="ring"] .bb-ring2 {
+  display: block;
+}
+.bb-ico[data-style="ring"] .bb-rip {
+  display: none;
+}
+.bb-ico i {
   display: grid;
   place-items: center;
   color: var(--l);
-  box-sizing: border-box;
 }
-.bb-ring svg {
-  width: 24px;
-  height: 24px;
+.bb-ico i svg {
+  width: 22px;
+  height: 22px;
+}
+.bb-ico[data-style="ring"] i {
+  color: #fff;
+}
+.bb-ico[data-style="ring"] i svg {
+  width: 12px;
+  height: 12px;
 }
 .bb-title {
   font-size: 16px;
@@ -992,4 +1033,195 @@ svg {
   fill: #fff;
   font-size: 9px;
   font-weight: 700;
+}
+
+/* ---------- kapsul ses dalgasi ---------- */
+.idle-bars {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+.idle-bars i {
+  width: 2.2px;
+  height: 100%;
+  border-radius: 2px;
+  background: #fff;
+  transform-origin: center;
+  transform: scaleY(0.3);
+}
+
+/* ---------- golge ---------- */
+#shade {
+  position: absolute;
+  top: 0;
+  opacity: 0;
+  box-shadow: 0 5px 36px 3px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+/* ---------- maskot isiltisi (site: .ambient) ---------- */
+.pet-amb {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #19b8ff, #2d5bff 55%, #7b4bff);
+  background-size: 130% 100%;
+  -webkit-mask: linear-gradient(to top, #000, rgba(0, 0, 0, 0.55) 30%, rgba(0, 0, 0, 0.12) 70%, transparent);
+  mask: linear-gradient(to top, #000, rgba(0, 0, 0, 0.55) 30%, rgba(0, 0, 0, 0.12) 70%, transparent);
+}
+
+/* ---------- raf eylemleri ---------- */
+.sh-item.sel {
+  background: #1d2a3a;
+  box-shadow: inset 0 0 0 1px #2496fc;
+}
+.sh-grid.with-actions {
+  bottom: 34px;
+}
+.sh-actions {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 6px;
+  height: 22px;
+  display: flex;
+  gap: 5px;
+}
+.sh-actions .pill {
+  flex: 1;
+  height: 22px;
+  font-size: 10px;
+  background: #222;
+}
+.sh-actions .pill:hover {
+  background: #2c2c2c;
+}
+
+/* ---------- asistan ---------- */
+.as-log {
+  overflow-y: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.as-msg {
+  font-size: 12.5px;
+  line-height: 16px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+}
+.as-msg.user {
+  color: var(--sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: none;
+}
+.as-msg.assistant {
+  color: var(--txt);
+}
+.as-msg.err {
+  color: #ff8a80;
+}
+.as-msg.thinking {
+  color: #9fb4ff;
+  animation: as-pulse 1.2s ease-in-out infinite;
+}
+@keyframes as-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+.as-status {
+  display: grid;
+  place-items: center;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+.as-copy svg {
+  width: 11px;
+  height: 11px;
+}
+.as-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 13px;
+  background: #161616;
+  box-shadow: inset 0 0 0 1px #2a2a2a;
+  padding: 0 4px 0 10px;
+}
+.as-form:focus-within {
+  box-shadow: inset 0 0 0 1px #5b6cff;
+}
+.as-chip {
+  flex: none;
+  max-width: 110px;
+  font-size: 10px;
+  color: #c9d4ff;
+  background: #23305a;
+  border-radius: 7px;
+  padding: 1px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.as-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--txt);
+  font: inherit;
+  font-size: 12.5px;
+}
+.as-input::placeholder {
+  color: #6a6a6a;
+}
+.as-send {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #19b8ff, #7b4bff);
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.as-send svg {
+  width: 11px;
+  height: 11px;
+}
+.as-send:disabled {
+  opacity: 0.4;
+}
+.as-form.busy .as-send {
+  animation: as-pulse 1.2s ease-in-out infinite;
+}
+
+.as-msg .md-li {
+  padding-left: 10px;
+  position: relative;
+}
+.as-msg .md-li::before {
+  content: "•";
+  position: absolute;
+  left: 0;
+  color: #8fa2ff;
+}
+.as-msg .md-h {
+  font-weight: 700;
+}
+.as-msg code {
+  font-family: Consolas, monospace;
+  font-size: 11.5px;
+  background: #1e2235;
+  border-radius: 4px;
+  padding: 0 3px;
+}
+.as-msg.assistant {
+  white-space: normal;
 }

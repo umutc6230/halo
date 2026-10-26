@@ -1,5 +1,5 @@
 import "./styles.css";
-import { app, boot } from "./app";
+import { boot } from "./app";
 import { call } from "./ipc";
 import { Notch } from "./notch";
 import { aboutLayer } from "./views/about";
@@ -9,7 +9,8 @@ import { MascotView } from "./views/mascot";
 import { lyricsLayer, musicView } from "./views/music";
 import { panelLayer } from "./views/panel";
 import { pomoView } from "./views/pomo";
-import { shelfView } from "./views/shelf";
+import { gotoTab, shelfView } from "./views/shelf";
+import { assistantView } from "./views/assistant";
 import { todoView } from "./views/todo";
 import { waterReminder, waterView } from "./views/water";
 
@@ -19,8 +20,8 @@ async function main(): Promise<void> {
   const n = new Notch(root);
   const clip = root.querySelector("#clip") as HTMLElement;
 
-  // Sekme sirasi Nusa ile ayni: Muzik, Pomodoro, Water, Shelf, Todo.
-  const views = [musicView(n), pomoView(), waterView(), shelfView(n, () => (app.settings.tab = 3)), todoView(n)];
+  // Sekme sirasi Nusa ile ayni (Muzik, Pomodoro, Water, Shelf, Todo) + Halo asistani.
+  const views = [musicView(n), pomoView(), waterView(), shelfView(n, () => gotoTab(3)), todoView(n), assistantView(n)];
   n.add(tickerLayer());
   n.add(bubbleLayer());
   n.add(hudLayer());

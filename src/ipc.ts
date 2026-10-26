@@ -17,3 +17,9 @@ export function on<T>(event: string, cb: (payload: T) => void): Promise<Unlisten
   if (!inTauri) return Promise.resolve(() => {});
   return listen<T>(event, (e) => cb(e.payload));
 }
+
+/** Hatayi yutmadan cagirir (kullaniciya hata gostermesi gereken komutlar icin). */
+export async function invokeRaw<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  if (!inTauri) throw new Error("Tauri disinda calisiyor.");
+  return invoke<T>(cmd, args);
+}

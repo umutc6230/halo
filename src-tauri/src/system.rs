@@ -4,6 +4,7 @@
 //! kisa araliklarla yoklar. Boylece tus disi ses degisiklikleri (ses karisticisi,
 //! kulaklik dugmesi) de HUD'u tetikler ve hicbir tus basisi okunmaz.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 
@@ -21,6 +22,36 @@ pub struct Battery {
 pub struct Volume {
     pub level: f32,
     pub muted: bool,
+}
+
+/// Muzik calarken kapali kapsuldeki canli ses dalgasi icin tepe seviyesi yayini.
+static PEAK_ON: AtomicBool = AtomicBool::new(false);
+
+#[tauri::command]
+pub fn set_peak(on: bool) {
+    PEAK_ON.store(on, Ordering::Relaxed);
+}
+
+/// Cikis sesinin anlik tepe seviyesi (IAudioMeterInformation), 30 Hz; yalnizca istenince.
+pub fn start_peak(app: AppHandle) {
+    thread::spawn(move || {
+        let mut meter = None;
+        let mut tick: u32 = 0;
+        loop {
+            thread::sleep(Duration::from_millis(33));
+            if !PEAK_ON.load(Ordering::Relaxed) {
+                meter = None;
+                continue;
+            }
+            if meter.is_none() || tick % 150 == 0 {
+                meter = platform::Meter::new();
+            }
+            tick = tick.wrapping_add(1);
+            if let Some(p) = meter.as_ref().and_then(|m| m.peak()) {
+                let _ = app.emit("halo://peak", (p * 1000.0).round() / 1000.0);
+            }
+        }
+    });
 }
 
 pub fn start(app: AppHandle) {
@@ -75,7 +106,7 @@ pub fn start(app: AppHandle) {
 #[cfg(windows)]
 mod platform {
     use super::{Battery, Volume};
-    use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
+    use windows::Win32::Media::Audio::Endpoints::{IAudioEndpointVolume, IAudioMeterInformation};
     use windows::Win32::Media::Audio::{eConsole, eRender, IMMDeviceEnumerator, MMDeviceEnumerator};
     use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED};
     use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
@@ -107,6 +138,23 @@ mod platform {
             percent: if s.BatteryLifePercent == 255 { 100 } else { s.BatteryLifePercent.min(100) },
             charging: s.ACLineStatus == 1,
             has_battery,
+        }
+    }
+
+    pub struct Meter(IAudioMeterInformation);
+
+    impl Meter {
+        pub fn new() -> Option<Self> {
+            unsafe {
+                let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+                let en: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
+                let dev = en.GetDefaultAudioEndpoint(eRender, eConsole).ok()?;
+                Some(Meter(dev.Activate(CLSCTX_ALL, None).ok()?))
+            }
+        }
+
+        pub fn peak(&self) -> Option<f32> {
+            unsafe { self.0.GetPeakValue().ok() }
         }
     }
 
@@ -144,6 +192,15 @@ mod platform {
     }
     pub fn battery() -> Battery {
         Battery { percent: 100, charging: false, has_battery: false }
+    }
+    pub struct Meter;
+    impl Meter {
+        pub fn new() -> Option<Self> {
+            None
+        }
+        pub fn peak(&self) -> Option<f32> {
+            None
+        }
     }
     pub struct Audio;
     impl Audio {

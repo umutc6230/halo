@@ -5,7 +5,7 @@ import { I } from "../icons";
 import { lineAt } from "../logic";
 import { layer, type Layer } from "../notch";
 import { PRESET, spring, step } from "../spring";
-import { S } from "../strings";
+import { lang, S } from "../strings";
 import { center, dominant, el, pos } from "./dom";
 
 // ---------- soz seridi ----------
@@ -59,15 +59,30 @@ export function tickerLayer(): Layer {
 }
 
 // ---------- bildirim balonu ----------
+// Ikon: ripple (nusa.exe FUN_14004347b: 3 halka 14->29 px, 1.35 sn dongu, 0.45 sn kayma, 1.6 cizgi;
+// ilk 0.6 sn zil gibi sallanir) ya da ring (site demosu pk-ring: r=11, 5 kalinlik, 1 sn dolum, 0.35 sn gecikme).
+const RIP_PERIOD = 1.35;
+const RIP_GAP = 0.45;
+const RIP_OFFSET = 0.3;
+const RING_C = 2 * Math.PI * 11;
+
 export function bubbleLayer(): Layer {
   const L = layer("bubble", 310, 60, (n) => n.st === St.Bubble);
-  const ring = center(el("div", "bb-ring"), 33.6, 30.4, 41, 41);
+  const icoBox = center(el("div", "bb-ico"), 35, 30, 60, 60);
+  icoBox.innerHTML =
+    `<svg class="bb-rip" viewBox="0 0 60 60"><circle cx="30" cy="30"/><circle cx="30" cy="30"/><circle cx="30" cy="30"/></svg>` +
+    `<svg class="bb-ring2" viewBox="0 0 60 60"><circle class="track" cx="30" cy="30" r="11"/>` +
+    `<circle class="arc" cx="30" cy="30" r="11" stroke-dasharray="${RING_C.toFixed(2)}" stroke-dashoffset="${RING_C.toFixed(2)}"/></svg><i></i>`;
+  const rips = [...icoBox.querySelectorAll(".bb-rip circle")] as SVGCircleElement[];
+  const arc = icoBox.querySelector(".arc") as SVGCircleElement;
+  const glyph = icoBox.querySelector("i") as HTMLElement;
   const title = pos(el("div", "bb-title"), 69.6, 13, 104);
   const sub = pos(el("div", "bb-sub"), 69.6, 33, 104);
   const btns = pos(el("div", "bb-btns"), 168, 16, 134, 30);
-  L.el.append(ring, title, sub, btns);
+  L.el.append(icoBox, title, sub, btns);
   let shown: Notice | null = null;
   let left = 0;
+  let T = 0;
 
   const render = () => {
     const n = app.notices[app.notices.length - 1] ?? null;
@@ -75,9 +90,18 @@ export function bubbleLayer(): Layer {
     shown = n;
     if (!n) return;
     left = n.ttl;
-    ring.style.setProperty("--c", n.color);
-    ring.style.setProperty("--l", n.light ?? n.color);
-    ring.innerHTML = (I as Record<string, string>)[n.icon] ?? I.bell;
+    T = 0;
+    const style = n.style ?? "ripple";
+    icoBox.dataset.style = style;
+    icoBox.style.setProperty("--c", n.color);
+    icoBox.style.setProperty("--l", n.light ?? n.color);
+    glyph.innerHTML = (I as Record<string, string>)[n.icon] ?? I.bell;
+    // Halka: once bos, 0.35 sn sonra hedefe dolar (CSS gecisi).
+    arc.style.transition = "none";
+    arc.setAttribute("stroke-dashoffset", RING_C.toFixed(2));
+    void arc.getBoundingClientRect();
+    arc.style.transition = "";
+    arc.setAttribute("stroke-dashoffset", (RING_C * (1 - Math.min(Math.max(n.ring ?? 1, 0), 1))).toFixed(2));
     title.textContent = n.title;
     sub.textContent = n.sub;
     btns.replaceChildren(
@@ -96,7 +120,22 @@ export function bubbleLayer(): Layer {
   };
   watch("notice", render);
   L.frame = (dt, n) => {
-    if (!shown || shown.ttl <= 0) return;
+    if (!shown) return;
+    T += dt;
+    if ((shown.style ?? "ripple") === "ripple") {
+      rips.forEach((c, i) => {
+        const ph = T - RIP_OFFSET - i * RIP_GAP;
+        if (ph < 0) return c.setAttribute("opacity", "0");
+        const f = (ph % RIP_PERIOD) / RIP_PERIOD;
+        const e = 1 - (1 - f) ** 3;
+        c.setAttribute("r", (14 + 15 * e).toFixed(2));
+        c.setAttribute("opacity", ((1 - e) * 0.8).toFixed(3));
+      });
+      const ring = T % RIP_PERIOD;
+      const ang = ring < 0.6 ? 14 * Math.sin((ring / 0.6) * Math.PI * 3) * (1 - ring / 0.6) : 0;
+      glyph.style.transform = `rotate(${ang.toFixed(2)}deg)`;
+    } else glyph.style.transform = "";
+    if (shown.ttl <= 0) return;
     if (n.hover && n.st === St.Bubble) return; // ustundeyken sure durur
     left -= dt;
     if (left <= 0) dismiss(shown.key);
@@ -105,23 +144,45 @@ export function bubbleLayer(): Layer {
 }
 
 // ---------- HUD ----------
+const LANG_NAMES = new Map<string, string>();
+function langName(loc: string): string {
+  if (!LANG_NAMES.has(loc)) {
+    let name = loc;
+    try {
+      name = new Intl.DisplayNames([lang()], { type: "language" }).of(loc) ?? loc;
+    } catch {
+      /* bilinmeyen kod: oldugu gibi */
+    }
+    LANG_NAMES.set(loc, name.charAt(0).toLocaleUpperCase() + name.slice(1));
+  }
+  return LANG_NAMES.get(loc)!;
+}
+
 export function hudLayer(): Layer {
   const L = layer("hud", 320, 36, (n) => n.st === St.Hud);
   const icon = center(el("i", "hud-icon"), 24, 18, 18, 18);
   const bar = pos(el("div", "hud-bar"), 50, 15.5, 246, 5);
   const fill = el("div", "fill");
   bar.append(fill);
-  const label = pos(el("div", "hud-label"), 50, 9, 160);
+  const label = pos(el("div", "hud-label"), 50, 9, 190);
   const state = pos(el("div", "hud-state"), 196, 9, 100);
   L.el.append(icon, bar, label, state);
   const lvl = spring(0, ...PRESET.slide);
   watch("hud", () => {
-    const vol = app.hud?.kind === "volume";
+    const kind = app.hud?.kind;
+    const vol = kind === "volume";
     bar.style.display = vol ? "" : "none";
     label.style.display = state.style.display = vol ? "none" : "";
-    icon.innerHTML = vol ? (app.volume.muted || app.volume.level < 0.005 ? I.mute : I.speaker) : I.caps;
-    label.textContent = S.capsLock;
-    state.textContent = app.caps ? S.on : S.off;
+    if (vol) icon.innerHTML = app.volume.muted || app.volume.level < 0.005 ? I.mute : I.speaker;
+    else if (kind === "lang") {
+      icon.innerHTML = I.keyboard;
+      label.textContent = langName(app.kbd);
+      state.textContent = (app.kbd.split("-")[0] || "").toUpperCase();
+    } else {
+      icon.innerHTML = I.caps;
+      label.textContent = S.capsLock;
+      state.textContent = app.caps ? S.on : S.off;
+    }
   });
   L.frame = (dt) => {
     step(lvl, app.volume.muted ? 0 : app.volume.level, dt);

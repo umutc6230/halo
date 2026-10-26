@@ -65,6 +65,16 @@ fn unique(dir: &Path, name: &str) -> PathBuf {
     (2..).map(|i| dir.join(format!("{stem} ({i}){ext}"))).find(|p| !p.exists()).unwrap_or(p)
 }
 
+/// Raftaki bir dosyanin tam yolu (asistana gondermek icin).
+pub fn path_of(name: &str) -> Result<PathBuf, String> {
+    let p = shelf_dir()?.join(safe_name(name)?);
+    if p.is_file() {
+        Ok(p)
+    } else {
+        Err(format!("Dosya bulunamadi: {name}"))
+    }
+}
+
 #[tauri::command]
 pub fn shelf_list() -> Result<Vec<Item>, String> {
     let d = shelf_dir()?;
@@ -99,6 +109,20 @@ pub fn shelf_add(paths: Vec<String>) -> Result<Vec<Item>, String> {
 pub fn shelf_open(app: AppHandle, name: String) -> Result<(), String> {
     let p = shelf_dir()?.join(safe_name(&name)?);
     app.opener().open_path(p.to_string_lossy(), None::<&str>).map_err(|_| "Dosya acilamadi.".to_string())
+}
+
+/// Raftaki dosyayi disari surukler (Gezgin, masaustu, e-posta...). Kopyalama olarak birakilir.
+#[tauri::command]
+pub fn shelf_drag(app: AppHandle, name: String) -> Result<(), String> {
+    let p = shelf_dir()?.join(safe_name(&name)?);
+    if !p.exists() {
+        return Err("Dosya bulunamadi.".into());
+    }
+    let path = p.to_string_lossy().to_string();
+    app.run_on_main_thread(move || {
+        let _ = crate::drag::drag_file(&path);
+    })
+    .map_err(|_| "Surukleme baslatilamadi.".to_string())
 }
 
 #[tauri::command]

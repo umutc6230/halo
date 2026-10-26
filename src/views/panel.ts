@@ -65,9 +65,14 @@ export function panelLayer(views: View[]): Layer {
     views[cur].shown?.();
     paintTitle();
   };
+  window.addEventListener("halo-goto-tab", (e) => {
+    const i = (e as CustomEvent<number>).detail;
+    go(i, i > cur ? 1 : -1);
+  });
   prev.onclick = () => go(cur - 1, -1);
   next.onclick = () => go(cur + 1, 1);
   watch("settings", paintTitle);
+  watch("assistant", paintTitle);
   paintTitle();
   views[cur].shown?.();
 

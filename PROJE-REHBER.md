@@ -38,3 +38,13 @@
 - Boyutlar Nusa ile piksel ayni: cizgi 56x5, panel 566x175 (fiziksel, DPI 1.25).
 - Hover acilisi kare kare: asama 2 her ikisinde 17. karede basliyor; tepe 184 vs 185 (h), 590 vs 590 (w).
 - Ilk surumde ekrana ~30 fps yansiyordu (rAF 60); golge filtresi kaldirildi, olcum kilit ekrani yuzunden yarim kaldi.
+
+## Asistan (nanobot)
+
+- Kurulum: `%LOCALAPPDATA%\halo
+anobot-venv` (nanobot-ai 0.3.5 wheel, hash PyPI ile ayni, `--only-binary`); `aiohttp` API icin ayrica.
+- Ayar: `%APPDATA%\halo
+anobot\config.json` (OpenRouter `${HALO_OPENROUTER_KEY}`, API `127.0.0.1:8900` + `${HALO_NANOBOT_KEY}`, `tools.exec.enable=false`, `restrictToWorkspace`, `disabledSkills: clawhub, update-setup, skill-creator, tmux, github`).
+- Halo (`assistant.rs`) nanobot'u gorunmez baslatir/kapatir; anahtarlari yalniz alt surece verir; `api.key` bir kez uretilir.
+- Taranmis PDF (`/Font` yok): `Windows.Data.Pdf` ile ilk 10 sayfa PNG'ye cevrilip gorsel modele gider.
+- Guvenlik tarama raporu (2026-10-26): telemetri/sizinti/eval yok; riskli: clawhub (npx --yes ...@latest), exec (Windows'ta sandbox yok) -> kapatildi.

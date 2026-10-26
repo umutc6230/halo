@@ -29,6 +29,7 @@ export class MascotView {
   private eyes: { glow: SVGEllipseElement; eye: SVGEllipseElement; arc: SVGPathElement }[] = [];
   private hand: SVGGElement;
   private z: SVGTextElement;
+  private amb: HTMLElement;
   private lastInput = performance.now();
   private testUntil = 0;
 
@@ -64,6 +65,10 @@ export class MascotView {
     this.z = svgEl("text", { class: "mascot-z", "text-anchor": "middle" });
     this.z.textContent = "z";
     this.root.append(this.hand, this.z);
+    // Site demosu .ambient: notch'un alt %90'i, camgobegi -> civit -> mor, yukari sonen maske.
+    this.amb = document.createElement("div");
+    this.amb.className = "pet-amb";
+    clip.appendChild(this.amb);
     clip.appendChild(this.root);
 
     window.addEventListener("halo-input", () => this.input());
@@ -105,7 +110,14 @@ export class MascotView {
     this.n.mascotVis = vis;
     const alpha = vis * t.alpha;
     this.root.style.display = alpha < 0.01 ? "none" : "";
+    this.amb.style.opacity = (alpha * 0.9).toFixed(3);
     if (alpha < 0.01) return;
+    const nw = this.n.right - this.n.left;
+    this.amb.style.left = `${this.n.left}px`;
+    this.amb.style.width = `${nw}px`;
+    this.amb.style.top = `${this.n.hNow * 0.1}px`;
+    this.amb.style.height = `${this.n.hNow * 0.9}px`;
+    this.amb.style.backgroundPosition = `${(Math.sin(s.T * 0.9) * 12).toFixed(2)}% 0`;
 
     const cx = 320;
     const cy = this.n.hNow / 2;

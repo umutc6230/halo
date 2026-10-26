@@ -31,8 +31,10 @@ export class Notch {
   open = 0; // 0 kapali .. 1 panel (sekil t degeri)
   mascotVis = 0; // maskot gorunurken kapsuldeki saat/sarj soner
   left = CX - 75;
+  right = CX + 75;
   hNow = 30;
   private path: SVGPathElement;
+  private shade: HTMLElement;
   private clip: HTMLElement;
   private peekTimer = 0;
   private lastHit = "";
@@ -41,6 +43,14 @@ export class Notch {
 
   constructor(root: HTMLElement) {
     this.path = root.querySelector("#shape path") as SVGPathElement;
+    this.shade = root.querySelector("#shade") as HTMLElement;
+    // Acilis "pop"u (nusa.exe tek seferlik bayrak): cizgiden sekerek acilir; c 9, hiz tekmesi 260/70.
+    this.w.x = 44;
+    this.h.x = 4;
+    this.w.k = this.h.k = PRESET.pop[0];
+    this.w.c = this.h.c = PRESET.pop[1];
+    this.w.v = 260;
+    this.h.v = 70;
     this.clip = root.querySelector("#clip") as HTMLElement;
     on<{ x: number; y: number }>("halo://cursor", (c) => this.cursor(c.x, c.y));
     for (const k of ["notice", "hud", "fullscreen", "settings", "media", "lyrics"] as const) watch(k, () => this.settle());
@@ -78,7 +88,7 @@ export class Notch {
     if (app.notices.length) return St.Bubble;
     if (this.hudActive()) return St.Hud;
     if (app.fullscreen) return St.Line;
-    if (app.media.active && app.media.playing) return St.Ticker;
+    if (app.media.active && app.media.playing && app.lyricsState === "ok") return St.Ticker;
     return app.settings.minimal ? St.Line : St.Idle;
   }
 
@@ -164,8 +174,19 @@ export class Notch {
     const s = shape(j.w, j.h, WIN_W, WIN_H);
     this.open = s.t;
     this.left = s.left;
+    this.right = s.right;
     this.hNow = s.h;
     this.path.setAttribute("d", s.path);
+    // Panel acildikca yumusak golge (FUN_14002fb07: smoothstep((t-0.35)/0.65), 10 katman 3->39 px).
+    const g = Math.min(Math.max((s.t - 0.35) / 0.65, 0), 1);
+    const sh = (3 - 2 * g) * g * g;
+    this.shade.style.opacity = sh.toFixed(3);
+    if (sh > 0.01) {
+      this.shade.style.left = `${s.left}px`;
+      this.shade.style.width = `${s.right - s.left}px`;
+      this.shade.style.height = `${s.h}px`;
+      this.shade.style.borderRadius = `0 0 ${s.r}px ${s.r}px`;
+    }
     this.clip.style.clipPath = `path('${s.path}')`;
 
     for (const l of this.layers) {
