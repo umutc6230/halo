@@ -595,6 +595,57 @@ pub async fn assistant_tasks() -> Result<Vec<Task>, String> {
     Ok(parse_tasks(&v))
 }
 
+#[derive(Serialize, PartialEq, Debug)]
+pub struct HistoryItem {
+    role: String,
+    text: String,
+}
+
+/// Oturum mesajlarindan sohbet satirlari (Halo'nun ekledigi saat bilgisi silinir).
+pub fn parse_history(v: &Value, limit: usize) -> Vec<HistoryItem> {
+    let mut out: Vec<HistoryItem> = v
+        .get("messages")
+        .and_then(|m| m.as_array())
+        .map(|a| {
+            a.iter()
+                .filter_map(|m| {
+                    let role = m.get("role")?.as_str()?;
+                    if role != "user" && role != "assistant" {
+                        return None;
+                    }
+                    let mut text = m.get("content")?.as_str()?.to_string();
+                    if let Some(i) = text.rfind("\n\n[Halo: su an ") {
+                        text.truncate(i);
+                    }
+                    let text = text.trim().to_string();
+                    (!text.is_empty()).then(|| HistoryItem { role: role.to_string(), text })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let skip = out.len().saturating_sub(limit);
+    out.drain(..skip);
+    out
+}
+
+/// Halo yeniden acilinca son konusmayi geri getirir.
+#[tauri::command]
+pub async fn assistant_history() -> Result<Vec<HistoryItem>, String> {
+    let chat = chat_id().ok_or("Sohbet kimligi yok.")?;
+    let t = api_token().await?;
+    let resp = http(10)?
+        .get(format!("http://127.0.0.1:{WS_PORT}/api/sessions/websocket%3A{chat}/webui-thread"))
+        .bearer_auth(t)
+        .send()
+        .await
+        .map_err(|_| "Gecmis okunamadi.".to_string())?;
+    if resp.status().as_u16() == 404 {
+        return Ok(Vec::new()); // yeni sohbet
+    }
+    let v: Value = resp.json().await.map_err(|_| "Gecmis okunamadi.".to_string())?;
+    Ok(parse_history(&v, 20))
+}
+
 /// Gorev eylemi: delete | enable | disable | run. WebSocket `webui_request` ile yapilir
 /// (gateway bu islemleri HTTP'den kabul etmez); guncel listeyi dondurur.
 #[tauri::command]
@@ -776,6 +827,22 @@ mod tests {
         let t = parse_tasks(&v);
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].id.as_str(), t[0].kind.as_str(), t[0].at_ms, t[0].message.as_str()), ("ab12", "at", Some(5), "Su ic"));
+    }
+
+    #[test]
+    fn history_strips_time_note_and_tool_rows() {
+        let v = json!({"messages":[
+            {"role":"user","content":"Hatirlat\n\n[Halo: su an 2026-10-26 16:31 Pazartesi (Europe/Istanbul)]"},
+            {"role":"assistant","content":""},
+            {"role":"tool","content":"cron(...)"},
+            {"role":"assistant","content":"Tamam."}
+        ]});
+        let h = parse_history(&v, 20);
+        assert_eq!(h, vec![
+            HistoryItem { role: "user".into(), text: "Hatirlat".into() },
+            HistoryItem { role: "assistant".into(), text: "Tamam.".into() },
+        ]);
+        assert_eq!(parse_history(&v, 1).len(), 1);
     }
 
     #[test]

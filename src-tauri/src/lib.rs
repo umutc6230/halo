@@ -85,6 +85,7 @@ pub fn run() {
             assistant::assistant_status,
             assistant::assistant_send,
             assistant::assistant_new_chat,
+            assistant::assistant_history,
             assistant::assistant_set_model,
             assistant::assistant_tasks,
             assistant::assistant_task,

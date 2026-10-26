@@ -364,10 +364,17 @@ function everySecond(): void {
 type AsstEvent = { kind: "delta" | "tool" | "end" | "error" | "status"; turn: string; text: string };
 
 let pollTimer = 0;
+let historyLoaded = false;
 export async function pollAssistant(): Promise<void> {
   window.clearTimeout(pollTimer);
   const st = await call<AssistantStatus>("assistant_status");
   if (st) app.assistant = st;
+  // Ilk baglantida son konusmayi geri getir (Halo yeniden acilinca ekran bos kalmasin).
+  if (st?.connected && !historyLoaded && !app.chat.length) {
+    historyLoaded = true;
+    const h = await call<{ role: "user" | "assistant"; text: string }[]>("assistant_history");
+    if (h?.length && !app.chat.length) app.chat = h.map((m) => ({ role: m.role, text: m.text }));
+  }
   emit("assistant");
   // nanobot acilisi birkac sn surer: baglanana kadar sik, sonra seyrek yokla.
   pollTimer = window.setTimeout(pollAssistant, app.assistant.connected || !app.assistant.has_key ? 30_000 : 1500);
