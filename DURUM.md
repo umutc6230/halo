@@ -6,6 +6,7 @@ guncel: 2026-10-26 | son arac: Claude Code (Opus 5.5) | dal: main
 Ekranin ust ortasinda yasayan, Nusa'nin gorunum ve hareketini birebir tasiyan kisisel notch (Tauri 2 + TS). Sonraki asamalarda sesli + yazili AI asistani.
 
 ## Calistir / test
+- Kurulu surum: `%LOCALAPPDATA%\Programs\Halo\Halo.exe` (Baslat menusu: Halo). Guncellemek: `npm run tauri build -- --no-bundle` sonra `targetelease\halo.exe`'yi oraya kopyala (Halo kapaliyken).
 - `npm install` sonra `npm run tauri dev`
 - `npm test` (vitest, 31 test) + `pytest` (src-tauri/resources/mcp, 30 test) + `cargo test --manifest-path src-tauri/Cargo.toml` (26 test)
 - Referans: `docs/nusa-ref/` (yerel; kaynak `Documents\nusa-referans`)
@@ -30,6 +31,7 @@ Ekranin ust ortasinda yasayan, Nusa'nin gorunum ve hareketini birebir tasiyan ki
 Sesli asistan (WASAPI dinleme, OpenRouter tanima, TTS Studyo seslendirme), sohbet gecmisi geri yukleme, onay katmani, e-posta MCP araci, Windows-MCP (tarandi, kullanici onayiyla kuruldu) + onay ara katmani. Arka uc parcalari tek tek dogrulandi (TTS ilk ses 0,75 sn, tanima 1,7 sn, proxy: arac listesi + serbest arac + onaysiz PowerShell reddi). Ekran kilitli oldugu icin arayuzde HIC denenmedi.
 
 ## Siradaki adim
+0. Kurulu surumle (Halo.exe) arka uc uctan uca dogrulandi: serbest PC araci (DisplayInventory) onaysiz calisti, PowerShell onay bekledi ve 120 sn sonra reddedildi; zorla kapatmada gateway da kapaniyor.
 1. Ekran acilinca arayuz testi: asistan ayarlari (anahtar/model/Test/Gorevler/Ses/E-posta), ses karti + Ctrl+Alt+Bosluk, onay baloncugu (PC kontrolu ve mail gonderme).
 2. Gmail uygulama sifresiyle e-posta hesabini ekle ve dene (kullanici).
 3. Soz seridi + 520 soz paneli, BT/ag balonlari (gercek cihaz).
