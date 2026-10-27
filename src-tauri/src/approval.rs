@@ -2,6 +2,7 @@
 //! Halo'ya sorar; notch'ta "Onayla / Reddet" cikar, kullanici karar verene kadar arac bekler.
 //!
 //! - Yalniz 127.0.0.1:8902, `Authorization: Bearer <approval.key>` (nanobot surecine ortamdan verilir).
+//! - `POST /status`: anlik PC durumu (salt okuma).
 //! - `POST /approve` govdesi `{"title": "...", "detail": "..."}` -> `{"approved": true|false}`.
 //! - 120 sn icinde cevap gelmezse reddedilmis sayilir.
 
@@ -95,6 +96,11 @@ async fn handle(app: AppHandle, mut s: TcpStream, token: String) {
     let auth = headers.get("authorization").and_then(|v| v.strip_prefix("Bearer ")).unwrap_or("");
     if !same(auth, &token) {
         return respond(s, "401 Unauthorized", json!({"error": "unauthorized"})).await;
+    }
+    if path == "/status" {
+        // Asistanin PCDurumu araci: anlik disk/bellek/islemci/pil (onay gerektirmez, salt okuma).
+        let st = crate::pcstat::pc_status().await;
+        return respond(s, "200 OK", serde_json::to_value(st).unwrap_or_default()).await;
     }
     if path != "/approve" {
         return respond(s, "404 Not Found", json!({"error": "not found"})).await;

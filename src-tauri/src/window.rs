@@ -109,9 +109,15 @@ pub fn set_hit_rect(state: tauri::State<'_, WinState>, rect: HitRect) {
     *state.hit.lock().unwrap_or_else(|e| e.into_inner()) = rect;
 }
 
+/// Metin girisi odaklaninca: pencere tiklamaya acik kalir ve klavye odagi alir.
+/// (Pencere `focus: false` ile acilir; aksi halde tuslar ondeki uygulamaya gider.)
 #[tauri::command]
-pub fn set_force_interactive(state: tauri::State<'_, WinState>, on: bool) {
+pub fn set_force_interactive(window: tauri::WebviewWindow, state: tauri::State<'_, WinState>, on: bool) {
     state.force_interactive.store(on, Ordering::Relaxed);
+    if on {
+        let _ = window.set_ignore_cursor_events(false);
+        let _ = window.set_focus();
+    }
 }
 
 #[cfg(windows)]

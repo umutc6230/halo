@@ -76,3 +76,23 @@ def test_gate_denied(monkeypatch):
 def test_approve_without_token(monkeypatch):
     monkeypatch.setenv("HALO_APPROVAL_TOKEN", "")
     assert pc.approve("t", "d") is False
+
+
+def test_status_text():
+    s = {
+        "disks": [{"name": "C:", "free_gb": 120.4, "total_gb": 476.0}],
+        "mem_used_pct": 62,
+        "mem_total_gb": 15.3,
+        "cpu_pct": 14,
+        "battery_pct": 80,
+        "charging": True,
+        "has_battery": True,
+        "uptime_h": 5.25,
+    }
+    t = pc.status_text(s)
+    assert "C: 120/476 GB bos" in t and "bellek %62" in t and "pil %80 (sarjda)" in t
+    assert "pil yok" in pc.status_text({"has_battery": False})
+
+
+def test_status_tool_is_free():
+    assert pc.classify(pc.STATUS_TOOL, {}) == pc.FREE

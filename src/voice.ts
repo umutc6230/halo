@@ -158,7 +158,9 @@ export function say(text: string, force = false): void {
   enqueue(text);
 }
 
-async function listen(): Promise<void> {
+let pttActive = false; // konusma tusu basili tutuluyor
+
+async function listen(ptt = false): Promise<void> {
   const a = app.assistant;
   if (!a.has_key) return info(S.needKey, 4000);
   if (!a.connected) return info(S.notReady);
@@ -168,7 +170,7 @@ async function listen(): Promise<void> {
   if (app.settings.voiceReply) call("tts_start"); // modeller dinlerken isinsin
   let text = "";
   try {
-    text = await invokeRaw<string>("voice_listen", { language: lang() });
+    text = await invokeRaw<string>("voice_listen", { language: lang(), ptt });
   } catch (e) {
     return info(String(e), 4500);
   }
@@ -187,6 +189,33 @@ async function listen(): Promise<void> {
   maybeFinish();
 }
 
+/** Konusma tusu basildi: bas-konus baslar; konusurken basmak susturup dinlemeye gecer. */
+function keyDown(): void {
+  const p = app.voice.phase;
+  if (p === "listening") return void call("voice_stop_listen"); // eller-serbest dinlemeyi bitir
+  if (p === "transcribing") return;
+  if (p === "speaking" || p === "thinking") stopSpeaking();
+  if (app.voice.phase === "thinking") return; // cevap sessiz bekleniyor
+  pttActive = true;
+  listen(true);
+}
+
+/** Tus birakildi: uzun basista gonder; kisa basista eller-serbest (sessizlikte biter). */
+function keyUp(ms: number): void {
+  if (!pttActive) return;
+  pttActive = false;
+  call(ms < 350 ? "voice_handsfree" : "voice_stop_listen");
+}
+
+/** Ayardaki konusma tusunu kaydeder (kisayol is parcacigi hazir olana kadar dener). */
+export async function applyVoiceKey(tries = 10): Promise<void> {
+  try {
+    await invokeRaw("voice_set_key", { key: app.settings.voiceKey });
+  } catch {
+    if (tries > 0) window.setTimeout(() => applyVoiceKey(tries - 1), 500);
+  }
+}
+
 /** Kisayol / mikrofon dugmesi / ses kartina tiklama. */
 export function toggleVoice(): void {
   const p = app.voice.phase;
@@ -197,10 +226,12 @@ export function toggleVoice(): void {
   listen();
 }
 
-export function setVoice(patch: Partial<Pick<typeof app.settings, "voiceReply" | "voiceModel" | "voiceSpeed">>): void {
+type VoiceSettings = "voiceReply" | "voiceModel" | "voiceSpeed" | "voiceKey" | "pcBrief" | "pcAlerts";
+export function setVoice(patch: Partial<Pick<typeof app.settings, VoiceSettings>>): void {
   Object.assign(app.settings, patch);
   save.settings();
   emit("settings");
+  if (patch.voiceKey) applyVoiceKey(0);
 }
 
 export function voiceTest(): void {
@@ -210,7 +241,9 @@ export function voiceTest(): void {
 export function initVoice(): void {
   replyHooks.delta = (t) => feed(t, false);
   replyHooks.cron = (t) => say(`${S.reminder}. ${t}`);
-  on<void>("halo://voice-key", () => toggleVoice());
+  on<{ phase: "down" | "up"; ms: number }>("halo://voice-key", (k) => (k.phase === "down" ? keyDown() : keyUp(k.ms)));
+  on<string>("halo://voice-key-error", (k) => info(S.keyBusy(S.keyNames[k] ?? k), 4500));
+  applyVoiceKey();
   on<{ v: number }>("halo://voice-level", (l) => {
     if (app.voice.phase === "listening") app.voice.level = l.v;
   });

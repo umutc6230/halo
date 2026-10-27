@@ -8,6 +8,7 @@ mod lyrics;
 mod mail;
 mod media;
 mod openrouter;
+mod pcstat;
 mod peripherals;
 mod secret;
 mod shelf;
@@ -89,6 +90,7 @@ pub fn run() {
             assistant::assistant_new_chat,
             assistant::assistant_history,
             approval::approval_answer,
+            pcstat::pc_status,
             mail::mail_get,
             mail::mail_guess,
             mail::mail_set,
@@ -103,6 +105,8 @@ pub fn run() {
             openrouter::or_test,
             voice::voice_listen,
             voice::voice_stop_listen,
+            voice::voice_handsfree,
+            voice::voice_set_key,
             voice::tts_status,
             voice::tts_start,
             voice::tts_say,

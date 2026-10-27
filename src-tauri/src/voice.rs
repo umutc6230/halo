@@ -23,6 +23,8 @@ const STT_MODEL: &str = "openai/gpt-4o-mini-transcribe";
 
 static LISTENING: AtomicBool = AtomicBool::new(false);
 static STOP_LISTEN: AtomicBool = AtomicBool::new(false);
+/// Bas-konus: tus basiliyken sessizlikte durma; tus birakilinca biter.
+static PTT: AtomicBool = AtomicBool::new(false);
 /// Seslendirme nesli: `tts_stop` artirir, suren akislar kendini keser.
 static TTS_GEN: AtomicU64 = AtomicU64::new(0);
 static TTS_CHILD: Mutex<Option<std::process::Child>> = Mutex::new(None);
@@ -143,13 +145,15 @@ async fn transcribe(samples: &[i16], language: &str) -> Result<String, String> {
 }
 
 /// Mikrofonu dinler; konusma bitince yaziya cevirip metni dondurur ("" = konusma yok).
+/// `ptt`: bas-konus (sessizlikte durmaz, `voice_stop_listen` ile biter).
 /// Dinlerken `halo://voice-level` ile seviye, cevirmeye gecerken `halo://voice-phase` gonderir.
 #[tauri::command]
-pub async fn voice_listen(app: AppHandle, language: String) -> Result<String, String> {
+pub async fn voice_listen(app: AppHandle, language: String, ptt: bool) -> Result<String, String> {
     if LISTENING.swap(true, Ordering::SeqCst) {
         return Err("Zaten dinleniyor.".into());
     }
     STOP_LISTEN.store(false, Ordering::SeqCst);
+    PTT.store(ptt, Ordering::SeqCst);
     let app2 = app.clone();
     let rec = tauri::async_runtime::spawn_blocking(move || capture::record(&app2));
     let result = rec.await.map_err(|_| "Kayit kesildi.".to_string()).and_then(|r| r);
@@ -167,6 +171,12 @@ pub async fn voice_listen(app: AppHandle, language: String) -> Result<String, St
 #[tauri::command]
 pub fn voice_stop_listen() {
     STOP_LISTEN.store(true, Ordering::SeqCst);
+}
+
+/// Kisa basista bas-konustan eller-serbest moda gecer (sessizlik algilayinca biter).
+#[tauri::command]
+pub fn voice_handsfree() {
+    PTT.store(false, Ordering::SeqCst);
 }
 
 #[cfg(windows)]
@@ -250,14 +260,17 @@ mod capture {
                     if n % 2 == 0 {
                         let _ = app.emit("halo://voice-level", Level { v: (r * 9.0).min(1.0) });
                     }
+                    let ptt = PTT.load(Ordering::SeqCst);
+                    // Bas-konusta alcak sesli konusma da sayilir; sessizlik kaydi bitirmez.
+                    spoke |= ptt && r > 0.02;
                     match vad.push(r) {
                         VadState::Speaking => spoke = true,
-                        VadState::Done => break 'rec Ok(()),
-                        VadState::Nothing => break 'rec Ok(()),
-                        VadState::Waiting => {}
+                        VadState::Done | VadState::Nothing if !ptt => break 'rec Ok(()),
+                        _ => {}
                     }
                 }
-                if STOP_LISTEN.load(Ordering::SeqCst) || t0.elapsed() > Duration::from_secs(32) {
+                let limit = if PTT.load(Ordering::SeqCst) { 90 } else { 32 };
+                if STOP_LISTEN.load(Ordering::SeqCst) || t0.elapsed() > Duration::from_secs(limit) {
                     break Ok(());
                 }
             };
@@ -422,20 +435,89 @@ pub fn tts_stop() {
 
 // ---------------- kisayol ----------------
 
-/// Ctrl+Alt+Bosluk: `halo://voice-key` olayi (dinlemeyi baslat/bitir, konusmayi kes).
+/// Secilebilir konusma tuslari: (ad, ctrl, alt, sanal tus kodu).
+pub const KEYS: &[(&str, bool, bool, u32)] = &[
+    ("ctrl+alt+space", true, true, 0x20),
+    ("ctrl+space", true, false, 0x20),
+    ("f8", false, false, 0x77),
+    ("f9", false, false, 0x78),
+    ("f10", false, false, 0x79),
+    ("insert", false, false, 0x2D),
+];
+
+static HOTKEY_THREAD: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+#[derive(Serialize, Clone)]
+struct KeyEv {
+    phase: &'static str,
+    ms: u64,
+}
+
+/// Konusma tusunu degistirir (kisayol is parcacigina mesajla bildirilir).
+#[tauri::command]
+pub fn voice_set_key(key: String) -> Result<(), String> {
+    let i = KEYS.iter().position(|k| k.0 == key).ok_or("Gecersiz tus.")?;
+    let tid = HOTKEY_THREAD.load(Ordering::SeqCst);
+    if tid == 0 {
+        return Err("Kisayol hazir degil.".into());
+    }
+    #[cfg(windows)]
+    unsafe {
+        use windows::Win32::Foundation::{LPARAM, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{PostThreadMessageW, WM_APP};
+        PostThreadMessageW(tid, WM_APP + 1, WPARAM(i), LPARAM(0)).map_err(|_| "Tus degistirilemedi.".to_string())?;
+    }
+    Ok(())
+}
+
+/// Konusma tusu: basinca `halo://voice-key` {phase:"down"}, birakinca {phase:"up", ms}.
+/// Birakma, tus tetiklendikten sonra yalniz o tusun durumu yoklanarak bulunur (klavye hook'u yok).
 pub fn start_hotkey(app: AppHandle) {
     #[cfg(windows)]
     std::thread::spawn(move || unsafe {
-        use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, VK_SPACE};
-        use windows::Win32::UI::WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY};
-        if RegisterHotKey(None, 0x4841, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, VK_SPACE.0 as u32).is_err() {
-            eprintln!("Ctrl+Alt+Bosluk kisayolu baska bir uygulamada kayitli.");
-            return;
-        }
+        use windows::Win32::System::Threading::GetCurrentThreadId;
+        use windows::Win32::UI::Input::KeyboardAndMouse::{
+            GetAsyncKeyState, RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{GetMessageW, PeekMessageW, MSG, PM_NOREMOVE, WM_APP, WM_HOTKEY};
+        const ID: i32 = 0x4841;
         let mut msg = MSG::default();
+        // Mesaj kuyrugunu olustur (PostThreadMessage icin), sonra kimligi yayinla.
+        let _ = PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE);
+        HOTKEY_THREAD.store(GetCurrentThreadId(), Ordering::SeqCst);
+        let register = |i: usize| -> bool {
+            let (_, ctrl, alt, vk) = KEYS[i];
+            let mut m = MOD_NOREPEAT;
+            if ctrl {
+                m |= MOD_CONTROL;
+            }
+            if alt {
+                m |= MOD_ALT;
+            }
+            let _ = UnregisterHotKey(None, ID);
+            RegisterHotKey(None, ID, HOT_KEY_MODIFIERS(m.0), vk).is_ok()
+        };
+        let mut current = 0usize;
+        if !register(current) {
+            let _ = app.emit("halo://voice-key-error", KEYS[current].0);
+        }
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
-            if msg.message == WM_HOTKEY {
-                let _ = app.emit("halo://voice-key", ());
+            if msg.message == WM_APP + 1 {
+                let i = msg.wParam.0.min(KEYS.len() - 1);
+                if register(i) {
+                    current = i;
+                } else {
+                    let _ = app.emit("halo://voice-key-error", KEYS[i].0);
+                    register(current);
+                }
+            } else if msg.message == WM_HOTKEY {
+                let vk = KEYS[current].3 as i32;
+                let t0 = std::time::Instant::now();
+                let _ = app.emit("halo://voice-key", KeyEv { phase: "down", ms: 0 });
+                while GetAsyncKeyState(vk) as u16 & 0x8000 != 0 && t0.elapsed() < Duration::from_secs(120) {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                let _ = app.emit("halo://voice-key", KeyEv { phase: "up", ms: t0.elapsed().as_millis() as u64 });
             }
         }
     });

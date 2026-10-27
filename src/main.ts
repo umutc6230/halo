@@ -13,6 +13,7 @@ import { gotoTab, shelfView } from "./views/shelf";
 import { assistantView } from "./views/assistant";
 import { todoView } from "./views/todo";
 import { waterReminder, waterView } from "./views/water";
+import { initPcWatch } from "./pcwatch";
 import { initVoice, outLevel, toggleVoice } from "./voice";
 
 async function main(): Promise<void> {
@@ -38,6 +39,7 @@ async function main(): Promise<void> {
   });
   window.addEventListener("halo-water-due", waterReminder);
   initVoice();
+  initPcWatch();
   if (import.meta.env.DEV) {
     // Test: tiklamalarin hangi ogeye dustugunu terminale yaz.
     document.addEventListener("pointerdown", (e) => {

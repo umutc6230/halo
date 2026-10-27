@@ -71,6 +71,9 @@ export interface Settings {
   voiceReply: boolean; // sesli sorulana sesli cevap (ve hatirlatmalari oku)
   voiceModel: "antalia" | "ema";
   voiceSpeed: number;
+  voiceKey: string; // konusma tusu (voice.rs KEYS)
+  pcBrief: number; // sesli durum raporu araligi (dk), 0 = kapali
+  pcAlerts: boolean; // disk/bellek/islemci/pil uyarilari
 }
 
 export type VoicePhase = "idle" | "listening" | "transcribing" | "thinking" | "speaking" | "info";
@@ -124,7 +127,8 @@ export const app = {
   todo: [] as Task[],
   shelf: [] as ShelfItem[],
   notices: [] as Notice[],
-  settings: { minimal: false, pet: true, lang: "tr", tab: 0, voiceReply: true, voiceModel: "antalia", voiceSpeed: 1 } as Settings,
+  settings: { minimal: false, pet: true, lang: "tr", tab: 0, voiceReply: true, voiceModel: "antalia", voiceSpeed: 1,
+    voiceKey: "ctrl+alt+space", pcBrief: 120, pcAlerts: true } as Settings,
   voice: { phase: "idle" as VoicePhase, level: 0, text: "" },
   cursor: { x: -1000, y: -1000 }, // pencereye gore imlec (maskot bakisi icin)
 };

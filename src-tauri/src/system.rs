@@ -33,6 +33,11 @@ pub fn set_peak(on: bool) {
 }
 
 /// Cikis sesinin anlik tepe seviyesi (IAudioMeterInformation), 30 Hz; yalnizca istenince.
+/// Anlik pil durumu (PC durumu raporu icin).
+pub fn battery_now() -> Battery {
+    platform::battery()
+}
+
 pub fn start_peak(app: AppHandle) {
     thread::spawn(move || {
         let mut meter = None;

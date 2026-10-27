@@ -31,6 +31,7 @@ _FREE_TOOLS = {
     "ControlStatus",
     "Scrape",
     "Notification",
+    "PCDurumu",
 }
 _SESSION_TOOLS = {"Click", "Type", "Scroll", "Move", "Shortcut", "MultiSelect", "MultiEdit"}
 _READ_MODES = {
@@ -85,17 +86,10 @@ def describe(name: str, args: dict) -> tuple[str, str]:
 
 
 def approve(title: str, detail: str) -> bool:
-    token = os.environ.get("HALO_APPROVAL_TOKEN", "")
-    if not token:
+    if not os.environ.get("HALO_APPROVAL_TOKEN", ""):
         return False
-    req = urllib.request.Request(
-        "http://127.0.0.1:8902/approve",
-        data=json.dumps({"title": title, "detail": detail}).encode("utf-8"),
-        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-    )
     try:
-        with urllib.request.urlopen(req, timeout=130) as r:
-            return bool(json.load(r).get("approved"))
+        return bool(_post("/approve", {"title": title, "detail": detail}, 130).get("approved"))
     except Exception:
         return False
 
@@ -116,6 +110,37 @@ async def gate(name: str, args: dict, now: float | None = None) -> str | None:
     if level == SESSION:
         _session_until = now + SESSION_SECONDS
     return None
+
+
+STATUS_TOOL = "PCDurumu"
+
+
+def _post(path: str, payload: dict, timeout: float) -> dict:
+    token = os.environ.get("HALO_APPROVAL_TOKEN", "")
+    req = urllib.request.Request(
+        f"http://127.0.0.1:8902{path}",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def status_text(s: dict) -> str:
+    """Halo'nun /status cevabini modele okunur metne cevirir."""
+    disks = ", ".join(
+        f"{d['name']} {d['free_gb']:.0f}/{d['total_gb']:.0f} GB bos" for d in s.get("disks", [])
+    )
+    bat = (
+        f"pil %{s['battery_pct']} ({'sarjda' if s.get('charging') else 'pilde'})"
+        if s.get("has_battery")
+        else "pil yok"
+    )
+    return (
+        f"Diskler: {disks or '-'}; bellek %{s.get('mem_used_pct', 0)} dolu "
+        f"({s.get('mem_total_gb', 0):.0f} GB); islemci %{s.get('cpu_pct', 0)}; {bat}; "
+        f"acik kalma {s.get('uptime_h', 0):.1f} saat."
+    )
 
 
 async def serve() -> None:
@@ -141,6 +166,16 @@ async def serve() -> None:
     async with stdio_client(params) as (r, w), ClientSession(r, w) as down:
         await down.initialize()
         tools = (await down.list_tools()).tools
+        tools.append(
+            types.Tool(
+                name=STATUS_TOOL,
+                description=(
+                    "Bilgisayarin anlik durumu: disklerde bos alan, bellek ve islemci kullanimi, "
+                    "pil, acik kalma suresi. Onay gerektirmez."
+                ),
+                inputSchema={"type": "object", "properties": {}},
+            )
+        )
         server = Server("halo-pc")
 
         @server.list_tools()
@@ -149,6 +184,15 @@ async def serve() -> None:
 
         @server.call_tool(validate_input=False)
         async def _call(name: str, arguments: dict) -> types.CallToolResult:
+            if name == STATUS_TOOL:
+                try:
+                    st = await asyncio.to_thread(_post, "/status", {}, 10)
+                    text, err = status_text(st), False
+                except Exception as e:  # noqa: BLE001 - modele kisa neden
+                    text, err = f"PC durumu okunamadi: {e}", True
+                return types.CallToolResult(
+                    content=[types.TextContent(type="text", text=text)], isError=err
+                )
             denied = await gate(name, arguments or {})
             if denied:
                 return types.CallToolResult(

@@ -93,11 +93,12 @@ export function assistantView(n: Notch): View {
   // ---------------- model secici ----------------
   const pick = el("div", "as-page");
   const back2 = center(el("button", "circ", I.left), 30, 19.2, 22, 22);
-  const search = pos(el("input", "as-search"), 45, 9, 190, 21) as HTMLInputElement;
-  const toolsOnly = pos(el("button", "pill sm sel"), 241, 9.5, 64, 20);
-  const refresh = pos(el("button", "pill sm"), 310, 9.5, 88, 20);
-  const list = pos(el("div", "as-list"), 21.6, 34, 376.8, 92);
-  const listNote = pos(el("div", "as-sub"), 21.6, 34, 376.8, 92);
+  // Ust satirin ortasi ortak baslikta (sarj/tarih/saat): kontroller ikinci satirda.
+  const refresh = pos(el("button", "pill sm"), 300, 9.5, 98, 20);
+  const search = pos(el("input", "as-search"), 21.6, 33, 300, 21) as HTMLInputElement;
+  const toolsOnly = pos(el("button", "pill sm sel"), 326, 33.5, 72, 20);
+  const list = pos(el("div", "as-list"), 21.6, 58, 376.8, 68);
+  const listNote = pos(el("div", "as-sub"), 21.6, 58, 376.8, 68);
   pick.append(back2, search, toolsOnly, refresh, list, listNote);
 
   // ---------------- gorevler ----------------
@@ -114,8 +115,9 @@ export function assistantView(n: Notch): View {
   const back4 = center(el("button", "circ", I.left), 30, 19.2, 22, 22);
   const vTitle = pos(el("div", "w-set-title"), 45.6, 9.5);
   const vl1 = label(48), vl2 = label(80), vl3 = label(112);
-  const replyB = pos(el("button", "pill sm"), 104, 38, 64, 20);
-  const hint = pos(el("div", "as-sub"), 176, 43, 222, 12);
+  const replyB = pos(el("button", "pill sm"), 104, 38, 56, 20);
+  const keyB = pos(el("button", "pill sm"), 164, 38, 130, 20);
+  const hint = pos(el("div", "as-sub"), 300, 43, 98, 12);
   const mA = pos(el("button", "pill sm"), 104, 70, 64, 20);
   const mE = pos(el("button", "pill sm"), 172, 70, 54, 20);
   const spM = center(el("button", "circ sm"), 248, 80, 20, 20);
@@ -124,9 +126,18 @@ export function assistantView(n: Notch): View {
   spM.textContent = "−";
   spP.textContent = "+";
   const listenB = pos(el("button", "pill sm"), 338, 70, 60, 20);
-  const ttsSt = pos(el("div", "as-val"), 104, 104, 140, 16);
-  const sttSt = pos(el("div", "as-sub"), 104, 119, 294, 12);
-  vpage.append(back4, vTitle, vl1, vl2, vl3, replyB, hint, mA, mE, spM, spV, spP, listenB, ttsSt, sttSt);
+  const briefB = pos(el("button", "pill sm"), 104, 102, 112, 20);
+  const alertsB = pos(el("button", "pill sm"), 220, 102, 96, 20);
+  const ttsSt = pos(el("div", "as-sub"), 322, 106, 76, 12);
+  vpage.append(back4, vTitle, vl1, vl2, vl3, replyB, keyB, hint, mA, mE, spM, spV, spP, listenB, briefB, alertsB, ttsSt);
+  const KEY_ORDER = ["ctrl+alt+space", "ctrl+space", "f8", "f9", "f10", "insert"];
+  const BRIEFS = [0, 60, 120, 240];
+  keyB.onclick = () => {
+    const i = KEY_ORDER.indexOf(app.settings.voiceKey);
+    setVoice({ voiceKey: KEY_ORDER[(i + 1) % KEY_ORDER.length] });
+  };
+  briefB.onclick = () => setVoice({ pcBrief: BRIEFS[(BRIEFS.indexOf(app.settings.pcBrief) + 1) % BRIEFS.length] });
+  alertsB.onclick = () => setVoice({ pcAlerts: !app.settings.pcAlerts });
   let tts: TtsStatus | null = null;
   let ttsTimer = 0;
   async function loadTts() {
@@ -504,10 +515,17 @@ export function assistantView(n: Notch): View {
     vTitle.textContent = S.voice;
     vl1.textContent = S.voiceReplyLabel;
     vl2.textContent = S.voice;
-    vl3.textContent = S.ttsLabel;
+    vl3.textContent = S.pcLabel;
     replyB.textContent = st.voiceReply ? S.on : S.off;
     replyB.classList.toggle("sel", st.voiceReply);
-    hint.textContent = S.hotkeyHint;
+    keyB.textContent = `${S.keyLabel}: ${S.keyNames[st.voiceKey] ?? st.voiceKey}`;
+    keyB.title = S.keyHint;
+    hint.textContent = S.keyHint;
+    hint.title = S.keyHint;
+    briefB.textContent = S.briefLabel(st.pcBrief);
+    briefB.classList.toggle("sel", st.pcBrief > 0);
+    alertsB.textContent = S.alertsLabel(st.pcAlerts);
+    alertsB.classList.toggle("sel", st.pcAlerts);
     mA.textContent = "Antalia";
     mE.textContent = "EMA";
     mA.classList.toggle("sel", st.voiceModel === "antalia");
@@ -516,7 +534,7 @@ export function assistantView(n: Notch): View {
     listenB.textContent = S.listenTest;
     ttsSt.textContent = !tts ? "…" : !tts.installed ? S.ttsMissing : !tts.running ? S.ttsIdle : tts.ready.includes(st.voiceModel) ? S.ttsReady : S.ttsWarming;
     ttsSt.classList.toggle("warn", !!tts && !tts.installed);
-    sttSt.textContent = S.sttInfo;
+    ttsSt.title = `${S.ttsLabel}: ${ttsSt.textContent} · ${S.sttInfo}`;
   }
 
   function paint() {
