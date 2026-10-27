@@ -1,6 +1,6 @@
 # Halo - DURUM
 
-guncel: 2026-10-26 | son arac: Claude Code (Opus 5.5) | dal: main
+guncel: 2026-10-27 | son arac: Codex | dal: main
 
 ## Ne
 Ekranin ust ortasinda yasayan, Nusa'nin gorunum ve hareketini birebir tasiyan kisisel notch (Tauri 2 + TS). Sonraki asamalarda sesli + yazili AI asistani.
@@ -27,7 +27,15 @@ Ekranin ust ortasinda yasayan, Nusa'nin gorunum ve hareketini birebir tasiyan ki
 - [x] PC kontrolu: Windows-MCP + Halo onay ara katmani
 - [x] Sohbet gecmisini acilista geri yukle
 
-## Son oturum (2026-10-26, ses + e-posta + PC kontrolu)
+## Son inceleme (2026-10-27, Codex)
+- Asama: kaynak incelemesi; uygulama kodu degistirilmedi. Baslangicta calisma agaci temizdi.
+- `npm test`: 34/34; `npm run build`: basarili; MCP `python -m pytest -q`: 32/32.
+- SMTP mock ile dogrulandi: `mail_send` iki alicida onayda yalniz ilk adresi gosteriyor, To basligina ikisini yaziyor. Gercek mail gonderilmedi.
+- Onay ayrintisi Rust'ta 400 karaktere, mail govdesi Python'da 240 karaktere kesiliyor; tam islem/metin inceleme gorunumu yok.
+- Dagitim kisiti: nanobot ve Windows-MCP yerel venv'lere, TTS ayri `projects/tts-studyo` projesine bagimli.
+- Siradaki adim: alici/onay kapsamini duzeltmek ve ardindan mevcut GUI test listesini uygulamak. Canli GUI bu oturumda denenmedi.
+
+## Onceki oturum (2026-10-26, ses + e-posta + PC kontrolu)
 Sesli asistan (WASAPI dinleme, OpenRouter tanima, TTS Studyo seslendirme), sohbet gecmisi geri yukleme, onay katmani, e-posta MCP araci, Windows-MCP (tarandi, kullanici onayiyla kuruldu) + onay ara katmani. Arka uc parcalari tek tek dogrulandi (TTS ilk ses 0,75 sn, tanima 1,7 sn, proxy: arac listesi + serbest arac + onaysiz PowerShell reddi). Ekran kilitli oldugu icin arayuzde HIC denenmedi.
 
 ## Siradaki adim
