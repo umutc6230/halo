@@ -1,6 +1,6 @@
 // Sesli asistan denetleyicisi: dinle (Rust/WASAPI) -> yaziya cevir (OpenRouter) -> asistana sor ->
 // cevabi cumle cumle TTS Studyo ile seslendir (Web Audio). Ctrl+Alt+Bosluk ya da mikrofon dugmesi.
-import { app, ask, emit, replyHooks, save, type VoicePhase } from "./app";
+import { app, ask, dismiss, emit, notify, replyHooks, save, type VoicePhase } from "./app";
 import { call, invokeRaw, on } from "./ipc";
 import { speakable, takeSentences } from "./speech";
 import { lang, S } from "./strings";
@@ -172,6 +172,7 @@ async function listen(ptt = false): Promise<void> {
   try {
     text = await invokeRaw<string>("voice_listen", { language: lang(), ptt });
   } catch (e) {
+    if (String(e).includes("MIC_MUTED")) return micMuted();
     return info(String(e), 4500);
   }
   if (!text) return info(S.didntHear);
@@ -187,6 +188,31 @@ async function listen(ptt = false): Promise<void> {
   else if (reply) info(reply.replace(/\s+/g, " ").slice(0, 140), 5000);
   else setPhase("idle", "");
   maybeFinish();
+}
+
+/** Mikrofon Windows'ta sessizde: nedeni soyle, istenirse ac ve dinlemeye basla. */
+function micMuted(): void {
+  pttActive = false;
+  setPhase("idle", "");
+  notify({
+    key: "mic", icon: "mic", color: "#FC4E4E", style: "ripple", title: S.micOffTitle, sub: S.micOffSub,
+    actions: [
+      { label: S.cancel, run: () => dismiss("mic") },
+      {
+        label: S.micOn, primary: true,
+        run: async () => {
+          dismiss("mic");
+          try {
+            await invokeRaw("mic_unmute");
+            listen();
+          } catch (e) {
+            info(String(e), 4000);
+          }
+        },
+      },
+    ],
+    ttl: 0,
+  });
 }
 
 /** Konusma tusu basildi: bas-konus baslar; konusurken basmak susturup dinlemeye gecer. */

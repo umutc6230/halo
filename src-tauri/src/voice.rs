@@ -149,6 +149,10 @@ async fn transcribe(samples: &[i16], language: &str) -> Result<String, String> {
 /// Dinlerken `halo://voice-level` ile seviye, cevirmeye gecerken `halo://voice-phase` gonderir.
 #[tauri::command]
 pub async fn voice_listen(app: AppHandle, language: String, ptt: bool) -> Result<String, String> {
+    // Sessize alinmis mikrofon sessizlik verir; "duyamadim" yerine nedeni soyle.
+    if capture::muted() {
+        return Err("MIC_MUTED".into());
+    }
     if LISTENING.swap(true, Ordering::SeqCst) {
         return Err("Zaten dinleniyor.".into());
     }
@@ -196,6 +200,24 @@ mod capture {
         } else {
             "Mikrofon acilamadi.".into()
         }
+    }
+
+    fn capture_volume() -> Option<windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume> {
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            let en: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
+            let dev = en.GetDefaultAudioEndpoint(eCapture, eConsole).ok()?;
+            dev.Activate(CLSCTX_ALL, None).ok()
+        }
+    }
+
+    /// Varsayilan mikrofon Windows'ta sessize alinmis mi (alinmissa kayit hep sessizdir).
+    pub fn muted() -> bool {
+        capture_volume().and_then(|v| unsafe { v.GetMute().ok() }).is_some_and(|m| m.as_bool())
+    }
+
+    pub fn unmute() -> bool {
+        capture_volume().is_some_and(|v| unsafe { v.SetMute(false, std::ptr::null()).is_ok() })
     }
 
     pub fn record(app: &AppHandle) -> Result<Vec<i16>, String> {
@@ -284,9 +306,21 @@ mod capture {
 #[cfg(not(windows))]
 mod capture {
     use super::*;
+    pub fn muted() -> bool {
+        false
+    }
+    pub fn unmute() -> bool {
+        false
+    }
     pub fn record(_app: &AppHandle) -> Result<Vec<i16>, String> {
         Err("Desteklenmiyor.".into())
     }
+}
+
+/// Mikrofonu acar (yalniz kullanici "Ac" dugmesine basinca cagrilir).
+#[tauri::command]
+pub fn mic_unmute() -> Result<(), String> {
+    capture::unmute().then_some(()).ok_or_else(|| "Mikrofon acilamadi.".to_string())
 }
 
 // ---------------- TTS Studyo ----------------

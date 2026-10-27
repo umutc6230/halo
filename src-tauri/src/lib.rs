@@ -106,6 +106,7 @@ pub fn run() {
             voice::voice_listen,
             voice::voice_stop_listen,
             voice::voice_handsfree,
+            voice::mic_unmute,
             voice::voice_set_key,
             voice::tts_status,
             voice::tts_start,
