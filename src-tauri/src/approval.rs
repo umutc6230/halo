@@ -38,9 +38,9 @@ pub fn token() -> Option<String> {
 
 /// Basit HTTP istegi: (yol, basliklar kucuk harf, govde).
 pub fn parse_request(raw: &[u8]) -> Option<(String, HashMap<String, String>, usize)> {
-    let text = std::str::from_utf8(raw).ok()?;
-    let head_end = text.find("\r\n\r\n")?;
-    let mut lines = text[..head_end].split("\r\n");
+    let head_end = raw.windows(4).position(|w| w == b"\r\n\r\n")?;
+    let text = std::str::from_utf8(&raw[..head_end]).ok()?;
+    let mut lines = text.split("\r\n");
     let mut first = lines.next()?.split_whitespace();
     let (method, path) = (first.next()?, first.next()?);
     if method != "POST" {
@@ -105,9 +105,10 @@ async fn handle(app: AppHandle, mut s: TcpStream, token: String) {
     if path != "/approve" {
         return respond(s, "404 Not Found", json!({"error": "not found"})).await;
     }
-    let v: Value = serde_json::from_slice(&body).unwrap_or_default();
-    let clip = |k: &str, n: usize| v.get(k).and_then(|x| x.as_str()).unwrap_or("").chars().take(n).collect::<String>();
-    let ask = Ask { id: SEQ.fetch_add(1, Ordering::SeqCst), title: clip("title", 80), detail: clip("detail", 400) };
+    let Some((title, detail)) = approval_text(&body) else {
+        return respond(s, "400 Bad Request", json!({"error": "title and detail required"})).await;
+    };
+    let ask = Ask { id: SEQ.fetch_add(1, Ordering::SeqCst), title, detail };
     let (tx, rx) = oneshot::channel();
     PENDING.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new).insert(ask.id, tx);
     let _ = app.emit("halo://approval", ask.clone());
@@ -117,6 +118,16 @@ async fn handle(app: AppHandle, mut s: TcpStream, token: String) {
     }
     let _ = app.emit("halo://approval-done", ask.id);
     respond(s, "200 OK", json!({ "approved": approved })).await;
+}
+
+// Sinir asilirsa istek reddedilir; kullanicinin onayladigi metin asla kesilmez.
+fn approval_text(body: &[u8]) -> Option<(String, String)> {
+    if body.len() > MAX_BODY { return None; }
+    let v: Value = serde_json::from_slice(body).ok()?;
+    let title = v.get("title")?.as_str()?;
+    let detail = v.get("detail")?.as_str()?;
+    if title.trim().is_empty() || detail.trim().is_empty() { return None; }
+    Some((title.to_string(), detail.to_string()))
 }
 
 pub fn start(app: AppHandle) {
@@ -164,5 +175,21 @@ mod tests {
         assert!(same("abc", "abc"));
         assert!(!same("abc", "abd"));
         assert!(!same("abc", "ab"));
+    }
+
+    #[test]
+    fn approval_preserves_full_text_and_rejects_invalid_body() {
+        let detail = format!("{}\nSON KOMUT", "uzun metin ".repeat(100));
+        let body = json!({"title": "Onay", "detail": detail}).to_string();
+        assert_eq!(approval_text(body.as_bytes()).unwrap().1, detail);
+        assert!(approval_text(br#"{"title":"x"}"#).is_none());
+        assert!(approval_text(&vec![b'x'; MAX_BODY + 1]).is_none());
+    }
+
+    #[test]
+    fn parses_headers_with_split_utf8_body() {
+        let mut raw = b"POST /approve HTTP/1.1\r\nContent-Length: 2\r\n\r\n".to_vec();
+        raw.push(0xc3); // TCP parcasi Turkce karakterin ortasinda bitebilir.
+        assert!(parse_request(&raw).is_some());
     }
 }

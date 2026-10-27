@@ -9,6 +9,7 @@ mod mail;
 mod media;
 mod openrouter;
 mod pcstat;
+mod runtime;
 mod peripherals;
 mod secret;
 mod shelf;
@@ -91,6 +92,7 @@ pub fn run() {
             assistant::assistant_history,
             approval::approval_answer,
             pcstat::pc_status,
+            runtime::runtime_status,
             mail::mail_get,
             mail::mail_guess,
             mail::mail_set,

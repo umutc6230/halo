@@ -7,7 +7,7 @@ import { S } from "../strings";
 import { center, el, pos } from "./dom";
 
 export function aboutLayer(): Layer {
-  const L = layer("about", 420, 140, (n) => n.st === St.Panel && n.about);
+  const L = layer("about", 420, 140, (n) => n.st === St.Panel && n.about && !n.approving);
   const logo = center(el("div", "ab-logo", I.halo), 60, 70, 56, 56);
   const name = pos(el("div", "ab-name"), 104, 34);
   const owner = pos(el("div", "ab-owner"), 104, 64);

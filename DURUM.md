@@ -1,14 +1,14 @@
 # Halo - DURUM
 
-guncel: 2026-10-27 | son arac: Codex | dal: main
+guncel: 2026-10-27 | son arac: Codex | dal: fix/approval-runtime
 
 ## Ne
 Ekranin ust ortasinda yasayan, Nusa'nin gorunum ve hareketini birebir tasiyan kisisel notch (Tauri 2 + TS). Sonraki asamalarda sesli + yazili AI asistani.
 
 ## Calistir / test
-- Kurulu surum: `%LOCALAPPDATA%\Programs\Halo\Halo.exe` (Baslat menusu: Halo). Guncellemek: `npm run tauri build -- --no-bundle` sonra `targetelease\halo.exe`'yi oraya kopyala (Halo kapaliyken).
+- Kurulu surum: `%LOCALAPPDATA%\Programs\Halo\Halo.exe` (Baslat menusu: Halo). Guncellemek: `npm run tauri build -- --no-bundle` sonra `src-tauri\target\release\halo.exe`'yi oraya kopyala (Halo kapaliyken).
 - `npm install` sonra `npm run tauri dev`
-- `npm test` (vitest, 31 test) + `pytest` (src-tauri/resources/mcp, 30 test) + `cargo test --manifest-path src-tauri/Cargo.toml` (26 test)
+- `npm test` (34 test) + `python -m pytest` (src-tauri/resources/mcp, 37 test) + `cargo test --manifest-path src-tauri/Cargo.toml` (32 test)
 - Referans: `docs/nusa-ref/` (yerel; kaynak `Documents\nusa-referans`)
 
 ## Asamalar
@@ -27,18 +27,21 @@ Ekranin ust ortasinda yasayan, Nusa'nin gorunum ve hareketini birebir tasiyan ki
 - [x] PC kontrolu: Windows-MCP + Halo onay ara katmani
 - [x] Sohbet gecmisini acilista geri yukle
 
-## Son inceleme (2026-10-27, Codex)
-- Asama: kaynak incelemesi; uygulama kodu degistirilmedi. Baslangicta calisma agaci temizdi.
-- `npm test`: 34/34; `npm run build`: basarili; MCP `python -m pytest -q`: 32/32.
-- SMTP mock ile dogrulandi: `mail_send` iki alicida onayda yalniz ilk adresi gosteriyor, To basligina ikisini yaziyor. Gercek mail gonderilmedi.
-- Onay ayrintisi Rust'ta 400 karaktere, mail govdesi Python'da 240 karaktere kesiliyor; tam islem/metin inceleme gorunumu yok.
-- Dagitim kisiti: nanobot ve Windows-MCP yerel venv'lere, TTS ayri `projects/tts-studyo` projesine bagimli.
-- Siradaki adim: alici/onay kapsamini duzeltmek ve ardindan mevcut GUI test listesini uygulamak. Canli GUI bu oturumda denenmedi.
+## Son oturum (2026-10-27, Codex)
+- Asama: onay/alici duzeltmeleri ve asistan yol haritasi; onceki DURUM degisikligi korundu.
+- Mail tek alici kabul eder; tam govde/alici/konu onayda. PC araclarinin tum argumanlari gorunur.
+- Onaylar ayri 420x140 kaydirilabilir panelde siralanir; sesin onune gecer, klavye odagi panelde kalir. 16 KiB asimi kesilmeden reddedilir.
+- runtime.json/ortam/EXE yani yol cozumleme + Ayarlar > Bilesenler eklendi; eski kurulum yollari korunur.
+- `npm test` 34/34, MCP pytest 37/37 (%80,8 kapsam), Rust 32/32; Ruff ve arayuz build basarili.
+- Playwright + sahte Tauri: tam metin/kaydirma, onay/red, istek kimligi, kuyruk, sure dolumu olayi, ses onceligi, klavye ve bilesen ekrani dogrulandi. Gercek SMTP/PC islemi yapilmadi.
+- Kurulum: `docs/KURULUM.md`; kaynakli arastirma: `docs/ASISTAN-YOL-HARITASI.md`.
+- EXE/push/Release/kurulu uygulama testi yapilmadi. Runtime/model paketlemesi ayrica gerekli.
 
 ## Onceki oturum (2026-10-26, ses + e-posta + PC kontrolu)
 Sesli asistan (WASAPI dinleme, OpenRouter tanima, TTS Studyo seslendirme), sohbet gecmisi geri yukleme, onay katmani, e-posta MCP araci, Windows-MCP (tarandi, kullanici onayiyla kuruldu) + onay ara katmani. Arka uc parcalari tek tek dogrulandi (TTS ilk ses 0,75 sn, tanima 1,7 sn, proxy: arac listesi + serbest arac + onaysiz PowerShell reddi). Ekran kilitli oldugu icin arayuzde HIC denenmedi.
 
 ## Siradaki adim
+- Once teslim onayi; ardindan kurulu uygulamada onay/ses testi. Gelistirme onerisi: gorev gunlugu + Durdur + sonuc kaniti.
 0. Kurulu surumle (Halo.exe) arka uc uctan uca dogrulandi: serbest PC araci (DisplayInventory) onaysiz calisti, PowerShell onay bekledi ve 120 sn sonra reddedildi; zorla kapatmada gateway da kapaniyor.
 1. Ekran acilinca arayuz testi: asistan ayarlari (anahtar/model/Test/Gorevler/Ses/E-posta), ses karti + Ctrl+Alt+Bosluk, onay baloncugu (PC kontrolu ve mail gonderme).
 2. Gmail uygulama sifresiyle e-posta hesabini ekle ve dene (kullanici).
@@ -50,7 +53,6 @@ Sesli asistan (WASAPI dinleme, OpenRouter tanima, TTS Studyo seslendirme), sohbe
 - nanobot diger araclarin OAuth bilgilerini (Codex/Grok/Copilot) algiliyor; config yalniz OpenRouter kullaniyor.
 - BT pil yuzdesi her kulaklikta gelmeyebilir; gercek cihazla denenmedi.
 - Notch'a (balon butonu vb.) tiklayinca Halo on plana geciyor; Nusa'da odak calmama (WS_EX_NOACTIVATE) olabilir, kontrol edilmeli.
-- Halo zorla oldurulurse nanobot (python) arkada kalir; sonraki acilis onu yeniden kullanir. Normal cikista kapaniyor.
 - Masaustu simgeleri gizliyse (HideIcons=1) masaustune birakma olmaz; Windows davranisi.
 - Outlook/Hotmail e-postasi icin OAuth yok (yalniz IMAP sifreli hesaplar).
 - TTS Studyo ilk isinma ~19 sn (ilk sesli kullanimda gecikme).

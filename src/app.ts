@@ -63,6 +63,8 @@ export interface Notice {
   ttl: number; // sn; 0: kullanici kapatana kadar
 }
 
+export interface Approval { id: number; title: string; detail: string }
+
 export interface Settings {
   minimal: boolean;
   pet: boolean; // maskot
@@ -78,7 +80,7 @@ export interface Settings {
 
 export type VoicePhase = "idle" | "listening" | "transcribing" | "thinking" | "speaking" | "info";
 
-type Key = "media" | "lyrics" | "battery" | "water" | "pomo" | "todo" | "shelf" | "notice" | "hud" | "settings" | "fullscreen" | "assistant" | "voice";
+type Key = "approval" | "media" | "lyrics" | "battery" | "water" | "pomo" | "todo" | "shelf" | "notice" | "hud" | "settings" | "fullscreen" | "assistant" | "voice";
 
 export interface Chat {
   role: "user" | "assistant";
@@ -127,6 +129,7 @@ export const app = {
   todo: [] as Task[],
   shelf: [] as ShelfItem[],
   notices: [] as Notice[],
+  approvals: [] as Approval[],
   settings: { minimal: false, pet: true, lang: "tr", tab: 0, voiceReply: true, voiceModel: "antalia", voiceSpeed: 1,
     voiceKey: "ctrl+alt+space", pcBrief: 120, pcAlerts: true } as Settings,
   voice: { phase: "idle" as VoicePhase, level: 0, text: "" },
@@ -244,16 +247,16 @@ export async function boot(): Promise<void> {
   }));
   ready.push(on<AsstEvent>("halo://assistant", onAssistant));
   // Onay katmani: riskli arac (mail gonderme vb.) kullanicidan izin ister.
-  ready.push(on<{ id: number; title: string; detail: string }>("halo://approval", (a) => {
-    const key = `approve:${a.id}`;
-    const answer = (ok: boolean) => (dismiss(key), call("approval_answer", { id: a.id, ok }));
+  ready.push(on<Approval>("halo://approval", (a) => {
+    if (app.approvals.some((pending) => pending.id === a.id)) return;
+    app.approvals.push(a);
     play("task");
-    notify({
-      key, icon: "spark", color: "#FFB020", light: "#FFD27A", style: "ripple", title: a.title, sub: a.detail.replace(/\s+/g, " "),
-      actions: [{ label: S.deny, run: () => answer(false) }, { label: S.approve, primary: true, run: () => answer(true) }], ttl: 0,
-    });
+    emit("approval");
   }));
-  ready.push(on<number>("halo://approval-done", (id) => dismiss(`approve:${id}`)));
+  ready.push(on<number>("halo://approval-done", (id) => {
+    app.approvals = app.approvals.filter((a) => a.id !== id);
+    emit("approval");
+  }));
   ready.push(on<{ x: number; y: number }>("halo://cursor", (c) => (app.cursor = c)));
   ready.push(on<boolean>("halo://fullscreen", (f) => {
     app.fullscreen = f;

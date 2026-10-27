@@ -19,7 +19,7 @@ export interface View {
 const SLIDE = 32;
 
 export function panelLayer(views: View[]): Layer {
-  const L = layer("panel", 420, 140, (n) => n.st === St.Panel && !n.wide && !n.about);
+  const L = layer("panel", 420, 140, (n) => n.st === St.Panel && !n.wide && !n.about && !n.approving);
   const title = pos(el("div", "p-title"), 14.4, 9.5, 140);
   const box = pos(el("div", "p-views"), 0, 0, 420, 140);
   const prev = center(el("button", "arrow", I.left), 21.6, 69.6, 17, 17);

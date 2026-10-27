@@ -3,6 +3,7 @@ import { boot } from "./app";
 import { call } from "./ipc";
 import { Notch } from "./notch";
 import { aboutLayer } from "./views/about";
+import { approvalLayer } from "./views/approval";
 import { bubbleLayer, hudLayer, tickerLayer, voiceLayer } from "./views/compact";
 import { Header } from "./views/header";
 import { MascotView } from "./views/mascot";
@@ -31,6 +32,7 @@ async function main(): Promise<void> {
   n.add(panelLayer(views));
   n.add(lyricsLayer(n));
   n.add(aboutLayer());
+  n.add(approvalLayer());
   const header = new Header(clip);
   const mascot = new MascotView(clip, n);
   n.onFrame((dt, x) => {

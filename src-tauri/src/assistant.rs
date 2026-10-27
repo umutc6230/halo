@@ -61,8 +61,7 @@ struct Ev {
 }
 
 pub(crate) fn venv_python() -> Option<PathBuf> {
-    let p = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(r"halo\nanobot-venv\Scripts\python.exe");
-    p.exists().then_some(p)
+    crate::runtime::nanobot()
 }
 
 fn home() -> Option<PathBuf> {
@@ -255,8 +254,7 @@ fn emit(app: &AppHandle, ev: Ev) {
 const PC_SCRIPT: &str = include_str!("../resources/mcp/halo_pc.py");
 
 fn winmcp_exe() -> Option<PathBuf> {
-    let p = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(r"halo\winmcp-venv\Scripts\windows-mcp.exe");
-    p.exists().then_some(p)
+    crate::runtime::pc()
 }
 
 /// Betikleri `%APPDATA%\halo\mcp` altina yazar, kurulu/ayarli olan araclari dondurur.

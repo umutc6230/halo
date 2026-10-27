@@ -16,7 +16,7 @@ interface ModelList { models: Model[]; fetched_at: number; stale: boolean; warni
 interface TestResult { ok: boolean; ms: number; cost?: number; reply: string; error?: string }
 interface Task { id: string; name: string; enabled: boolean; kind: string; at_ms?: number; every_ms?: number; expr?: string; message: string; next_ms?: number; last_status?: string }
 
-type Page = "chat" | "settings" | "models" | "tasks" | "voice" | "mail";
+type Page = "chat" | "settings" | "models" | "tasks" | "voice" | "mail" | "setup";
 interface MailStatus { addr: string; imap: string; smtp: string; has_pass: boolean }
 interface TtsStatus { installed: boolean; running: boolean; ready: string[] }
 
@@ -88,6 +88,8 @@ export function assistantView(n: Notch): View {
   const voiceB = pos(el("button", "pill sm"), 168, 102, 58, 20);
   const mailB = pos(el("button", "pill sm"), 230, 102, 72, 20);
   const newB = pos(el("button", "pill sm"), 306, 102, 92, 20);
+  const setupB = pos(el("button", "pill sm"), 310, 9.5, 88, 20);
+  set.append(setupB);
   set.append(back, setTitle, lKey, lModel, lTasks, keyVal, keySub, keyInput, keyEdit, keyDel, modelBtn, modelSub, testB, testSub, tasksB, voiceB, mailB, newB);
 
   // ---------------- model secici ----------------
@@ -225,7 +227,23 @@ export function assistantView(n: Notch): View {
   back5.onclick = () => go("settings");
   mailB.onclick = () => go("mail");
 
-  root.append(chat, set, pick, tasks, vpage, mpage);
+  const setup = el("div", "as-page");
+  const setupBack = center(el("button", "circ", I.left), 30, 19.2, 22, 22);
+  const setupTitle = pos(el("div", "w-set-title"), 45.6, 9.5);
+  const setupRefresh = pos(el("button", "pill sm"), 310, 9.5, 88, 20);
+  const setupText = pos(el("div", "runtime-report"), 22, 34, 376, 92);
+  setup.append(setupBack, setupTitle, setupRefresh, setupText);
+  setupBack.onclick = () => go("settings");
+  setupB.onclick = () => go("setup");
+  setupRefresh.onclick = () => void loadRuntime();
+  async function loadRuntime() {
+    setupText.textContent = S.loading;
+    try {
+      const report = await invokeRaw<{ components: { name: string; found: boolean; path: string | null }[]; error: string | null }>("runtime_status");
+      setupText.textContent = report.components.map((c) => `${c.name}: ${c.found ? S.componentFound : S.componentMissing}${c.path ? `\n${c.path}` : ""}`).join("\n\n") + `\n\n${report.error ?? S.setupHint}`;
+    } catch (e) { setupText.textContent = String(e); }
+  }
+  root.append(chat, set, pick, tasks, vpage, mpage, setup);
 
   let key: KeyInfo | null = null;
   let editingKey = false;
@@ -242,6 +260,7 @@ export function assistantView(n: Notch): View {
     if (p === "models") loadModels(false);
     if (p === "tasks") loadTasks();
     if (p === "voice") loadTts();
+    if (p === "setup") void loadRuntime();
     if (p === "mail") ((mailNote = ""), loadMail());
     paint();
     window.dispatchEvent(new Event("halo-title"));
@@ -538,6 +557,9 @@ export function assistantView(n: Notch): View {
   }
 
   function paint() {
+    setupB.textContent = setupTitle.textContent = S.setup;
+    setupRefresh.textContent = S.refresh;
+    setup.style.display = page === "setup" ? "" : "none";
     chat.style.display = page === "chat" ? "" : "none";
     set.style.display = page === "settings" ? "" : "none";
     pick.style.display = page === "models" ? "" : "none";

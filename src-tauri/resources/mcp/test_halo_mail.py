@@ -178,6 +178,33 @@ def test_approve_posts_to_halo(monkeypatch):
     assert hm._approve("T", "D") is False
 
 
+@pytest.mark.parametrize("recipient", ["a@b.com, hidden@b.com", "a@b.com\nBcc: x@b.com"])
+def test_rejects_extra_recipients_before_approval(monkeypatch, recipient):
+    def unexpected(*args):
+        pytest.fail("Gecersiz alici onaya ulasmamali")
+
+    monkeypatch.setattr(hm, "_approve", unexpected)
+    with pytest.raises(ValueError):
+        hm.mail_send(recipient, "Test", "Body")
+    assert FakeSmtp.sent == []
+
+
+def test_approval_contains_full_body_and_exact_recipient(monkeypatch):
+    body = "Satir\n" * 150 + "SON BOLUM"
+    asked = {}
+    monkeypatch.setattr(hm, "_approve", lambda t, d: asked.update(detail=d) or True)
+    hm.mail_send("Ali <ali@example.com>", "Konu", body)
+    assert body in asked["detail"]
+    assert "Alici: ali@example.com" in asked["detail"]
+    assert str(FakeSmtp.sent[0]["To"]) == "ali@example.com"
+
+
+def test_oversized_approval_never_contacts_smtp():
+    with pytest.raises(ValueError, match="16 KiB"):
+        hm.mail_send("a@example.com", "Konu", "x" * 17000)
+    assert FakeSmtp.sent == []
+
+
 def test_check_reports_login_results(monkeypatch, capsys):
     assert hm.check() == 0 and "OK" in capsys.readouterr().out
     monkeypatch.setenv("HALO_MAIL_PASS", "yanlis")

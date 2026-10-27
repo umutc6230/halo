@@ -104,7 +104,7 @@ export function musicView(n: Notch): View {
 }
 
 export function lyricsLayer(n: Notch): Layer {
-  const L = layer("lyrics", 520, 140, (x) => x.st === St.Panel && x.wide && !x.about);
+  const L = layer("lyrics", 520, 140, (x) => x.st === St.Panel && x.wide && !x.about && !x.approving);
   const glow = el("div", "glow big");
   const p = player(
     { art: [22.4, 12], text: 100, textW: 140, elapsedX: 25.6, bar: [76, 184], remainEnd: 236, ctrl: [52.8, 92, 130.4, 170.4] },

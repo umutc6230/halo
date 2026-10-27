@@ -21,6 +21,26 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* Nusa'nin mevcut 420x140 panelinde tam onay metni. */
+.approval { --c: #ffb020; --l: #ffd27a; }
+.approval-title { top: 7px; left: 22px; font-size: 12px; font-weight: 600; }
+.approval-content {
+  top: 26px; left: 22px; width: 376px; height: 72px;
+  margin: 0; padding: 4px 6px; box-sizing: border-box;
+  overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: 12px/1.4 "Segoe UI", sans-serif; user-select: text;
+  background: var(--card); border-radius: 6px;
+}
+.approval-footer {
+  top: 104px; left: 22px; width: 376px; height: 25px;
+  display: flex; align-items: center; gap: 8px;
+}
+.approval-status { flex: 1; font-size: 11px; color: var(--sub); }
+.approval-footer button { padding: 4px 12px; font-size: 12px; }
+.approval button:disabled { opacity: .45; cursor: default; }
+.approval :focus-visible { outline: 1px solid #ffb020; outline-offset: 1px; }
+.runtime-report { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; user-select: text; }
+
 html,
 body {
   margin: 0;

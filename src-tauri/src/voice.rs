@@ -326,8 +326,7 @@ pub fn mic_unmute() -> Result<(), String> {
 // ---------------- TTS Studyo ----------------
 
 fn tts_dir() -> Option<PathBuf> {
-    let d = PathBuf::from(std::env::var_os("USERPROFILE")?).join(r"projects\tts-studyo");
-    (d.join(r".venv\Scripts\python.exe").exists() && d.join(r"app\main.py").exists()).then_some(d)
+    crate::runtime::tts()
 }
 
 fn http(secs: u64) -> Result<reqwest::Client, String> {
@@ -375,7 +374,7 @@ pub async fn tts_start() -> Result<(), String> {
     if tts_models().await.is_some() {
         return Ok(());
     }
-    let dir = tts_dir().ok_or("TTS Studyo bulunamadi (~/projects/tts-studyo).")?;
+    let dir = tts_dir().ok_or("Ses bileseni bulunamadi. Asistan > Ayarlar > Bilesenler ekranini kontrol edin.")?;
     {
         let mut guard = TTS_CHILD.lock().unwrap_or_else(|e| e.into_inner());
         let alive = guard.as_mut().is_some_and(|c| c.try_wait().ok().flatten().is_none());

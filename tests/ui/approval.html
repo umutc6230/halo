@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="tr">
+<head><meta charset="utf-8"><title>Halo approval test</title></head>
+<body>
+  <div id="stage"><div id="shade"></div><svg id="shape"><path/></svg><div id="clip"></div></div>
+  <script type="module">
+    // Yalniz gelistirme sunucusunda acilan test: gercek Tauri/SMTP/PC cagrisi yok.
+    import { mockIPC, mockWindows } from "/node_modules/@tauri-apps/api/mocks.js";
+    import { emit } from "/node_modules/@tauri-apps/api/event.js";
+    const answers = [];
+    mockIPC(async (cmd, args) => {
+      if (cmd === "approval_answer") {
+        answers.push(args);
+        await emit("halo://approval-done", args.id);
+      }
+      if (cmd === "store_load" && args.name === "settings") return { tab: 5 };
+      if (cmd === "assistant_status") return { installed: true, has_key: false, ready: false, connected: false, model: "test" };
+      if (cmd === "or_models") return { models: [], fetched_at: 0, stale: false };
+      if (cmd === "assistant_history" || cmd === "shelf_list") return [];
+      if (cmd === "runtime_status") return { components: [
+        {name: "Asistan (nanobot)", found: true, path: "C:/Halo/runtime/python.exe"},
+        {name: "Ses (TTS Studyo)", found: false, path: null}
+      ], error: null };
+      if (cmd === "app_version") return "test";
+      return null;
+    }, { shouldMockEvents: true });
+    mockWindows("main");
+    window.haloTest = {
+      answers,
+      async request(id, detail = "Tam islem metni") {
+        await emit("halo://approval", { id, title: `Islem ${id}`, detail });
+      },
+      async expire(id) { await emit("halo://approval-done", id); },
+      async cursor(x, y) { await emit("halo://cursor", { x, y }); }
+    };
+    await import("/src/main.ts");
+  </script>
+</body>
+</html>

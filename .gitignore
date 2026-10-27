@@ -29,3 +29,5 @@ docs/nusa-ref/
 # Python test artiklari
 __pycache__/
 .coverage
+.playwright-cli/
+output/playwright/

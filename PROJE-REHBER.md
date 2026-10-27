@@ -69,3 +69,13 @@
 - Ara katman `resources/mcp/halo_pc.py`: serbest (ekran okuma, bekleme, listeleme/okuma), oturum (tiklama/yazma/kisayol/uygulama; ilk onaydan sonra 5 dk), her seferinde (PowerShell, kayit defteri yazma/silme, dosya yazma/silme/tasima, surec sonlandirma, exe calistirma). Bilinmeyen arac en siki sinifa duser.
 - Betikler Halo'ya gomulu (`include_str!`), her acilista `%APPDATA%\halo\mcp\` altina yazilir. Testler: `cd src-tauri/resources/mcp && python -m pytest` (30 test, %84).
 
+## Onay ve runtime duzeltmesi (2026-10-27)
+
+- `src/views/approval.ts`: bildirimden ayri FIFO onay paneli, mevcut 420x140 olcusu, tam metin kaydirma, klavye odagi. `approval-done` olayi istegi kaldirir; ses/bildirim onayi gizleyemez.
+- Mail tek aliciya normalize edilir; birden fazla alici reddedilir. Onay ve SMTP ayni aliciyi kullanir. Govde/konu/yanit kimligi tam gosterilir.
+- PC onayi tum JSON argumanlarini gosterir. Rust metni kesmez. 16 KiB asan islem reddedilir; HTTP basligi govdeden ayri cozulur (parcali UTF-8 hatasi giderildi).
+- `runtime.rs`: ortam degiskeni > runtime.json > EXE yani runtime > LocalAppData > eski TTS proje yolu. Hatali acik secimde sessiz fallback yok. `runtime_status` yalniz dosya mevcudiyetini raporlar.
+- `docs/KURULUM.md` mevcut kurulum sinirlarini ve konfigurasyonu anlatir. Runtime/model paketlemesi halen ayri dagitim isidir.
+- Kaynakli asistan gelistirme onerileri `docs/ASISTAN-YOL-HARITASI.md` icinde; oneriler henuz uygulanmadi.
+- Dogrulama: 34 TS + 37 Python + 32 Rust; Python toplam kapsam %80,8. Browser test fixture: `tests/ui/approval.html` (yalniz Vite dev, mock IPC).
+

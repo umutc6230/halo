@@ -55,6 +55,12 @@ export class Notch {
     on<{ x: number; y: number }>("halo://cursor", (c) => this.cursor(c.x, c.y));
     for (const k of ["notice", "hud", "fullscreen", "settings", "media", "lyrics"] as const) watch(k, () => this.settle());
     window.addEventListener("halo-about", () => this.showAbout());
+    watch("approval", () => {
+      clearTimeout(this.peekTimer);
+      if (this.approving) this.openPanel();
+      else this.settle();
+    });
+    if (this.approving) this.openPanel();
   }
 
   private hooks: ((dt: number, n: Notch) => void)[] = [];
@@ -72,6 +78,7 @@ export class Notch {
   }
 
   set(next: St): void {
+    if (this.approving) next = St.Panel;
     if (next === this.st) return;
     const [k, c] = transitionPreset(this.st, next);
     this.w.k = this.h.k = k;
@@ -85,6 +92,7 @@ export class Notch {
   }
 
   base(): St {
+    if (this.approving) return St.Panel;
     if (app.voice.phase !== "idle") return St.Bubble; // sesli asistan karti
     if (app.notices.length) return St.Bubble;
     if (this.hudActive()) return St.Hud;
@@ -95,6 +103,7 @@ export class Notch {
 
   /** Hover yokken olmasi gereken duruma gecer. */
   settle(): void {
+    if (this.approving) return this.openPanel();
     if (this.hover && (this.st === St.Panel || this.st === St.Peek)) {
       // Panel acikken gelen bildirim paneli bozmaz; kapaninca gosterilir.
       return;
@@ -125,6 +134,10 @@ export class Notch {
   private cursor(x: number, y: number): void {
     const r = this.hit;
     const inside = x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+    if (this.approving) {
+      this.hover = inside;
+      return;
+    }
     if (inside && !this.hover) {
       this.hover = true;
       if (this.st === St.Bubble) return; // bildirim butonlari tiklanabilsin
@@ -167,7 +180,7 @@ export class Notch {
     if (this.st === St.Hud && !this.hudActive()) this.settle();
     else if (!this.hover && this.st !== this.base() && this.st !== St.Panel) this.settle();
 
-    const tgt = targetSize(this.st, this.wide && this.st === St.Panel);
+    const tgt = targetSize(this.st, this.wide && !this.approving && this.st === St.Panel);
     step(this.w, tgt.w, dt);
     step(this.h, tgt.h, dt);
     step(this.p, 0, dt, true);
@@ -191,6 +204,7 @@ export class Notch {
     this.clip.style.clipPath = `path('${s.path}')`;
 
     for (const l of this.layers) {
+      l.el.inert = this.approving && !l.el.classList.contains("approval");
       step(l.alpha, l.want(this) ? 1 : 0, dt, true);
       const reveal = Math.min(Math.max((s.h - 0.45 * l.h) / (0.4 * l.h), 0), 1);
       const a = l.alpha.x * reveal;
@@ -206,7 +220,7 @@ export class Notch {
 
   private sendHit(w: number, h: number): void {
     // Hedef boyutla animasyon boyutundan buyuk olani: buyurken fare disari "dusmesin".
-    const t = targetSize(this.st, this.wide && this.st === St.Panel);
+    const t = targetSize(this.st, this.wide && !this.approving && this.st === St.Panel);
     const hb = hitBox(this.st, Math.max(w, t.w), Math.max(h, t.h));
     this.hit = { x: CX - hb.half, y: 0, w: hb.half * 2, h: hb.h };
     const key = `${Math.round(this.hit.x)},${Math.round(this.hit.w)},${Math.round(this.hit.h)}`;
@@ -221,6 +235,8 @@ export class Notch {
     call("set_force_interactive", { on });
     if (!on && !this.hover) this.settle();
   }
+
+  get approving(): boolean { return app.approvals.length > 0; }
 }
 
 export function layer(cls: string, w: number, h: number, want: (n: Notch) => boolean, frame?: Layer["frame"]): Layer {

@@ -34,20 +34,21 @@ def test_classify(name, args, level):
     assert pc.classify(name, args) == level
 
 
-def test_describe_shows_command_and_paths():
-    assert pc.describe("PowerShell", {"command": "Remove-Item x"})[1] == "Remove-Item x"
-    assert (
-        pc.describe("FileSystem", {"mode": "move", "path": "a", "destination": "b"})[1] == "a -> b"
-    )
-    assert pc.describe("Registry", {"mode": "set", "path": "HKCU\\X", "name": "n", "value": 1})[
-        1
-    ] == ("HKCU\\X\\n = 1")
-    assert pc.describe("Process", {"mode": "kill", "pid": 42})[1] == "42"
-    assert pc.describe("App", {"mode": "launch_executable", "executable": "a.exe", "args": ["-x"]})[
-        1
-    ] == ("a.exe -x")
-    assert "notepad" in pc.describe("App", {"mode": "launch", "name": "notepad"})[1]
-    assert "Click" in pc.describe("Click", {"loc": [1, 2], "ctx": None})[1]
+def test_describe_shows_all_arguments_without_truncation():
+    import json
+
+    cases = [
+        ("PowerShell", {"command": "x" * 600 + " END", "timeout": 20}),
+        ("FileSystem", {"mode": "write", "path": "a", "content": "FULL CONTENT"}),
+        ("App", {"mode": "launch_executable", "executable": "a.exe", "args": ["-x"]}),
+        ("Unknown", {"payload": "x" * 500}),
+    ]
+    for name, args in cases:
+        detail = pc.describe(name, args)[1]
+        assert name in detail
+        assert json.dumps(args, ensure_ascii=False, indent=2) in detail
+        assert "5 dakika" not in detail
+    assert "5 dakika" in pc.describe("Click", {"loc": [1, 2]})[1]
 
 
 def test_gate_session_window(monkeypatch):
@@ -71,6 +72,14 @@ def test_gate_denied(monkeypatch):
     msg = asyncio.run(pc.gate("Process", {"mode": "kill", "name": "x"}, now=1))
     assert "onaylamadi" in msg
     assert pc._session_until == 0.0
+
+
+def test_oversized_action_fails_closed(monkeypatch):
+    def unexpected(*args):
+        pytest.fail("Kesilmis islem onaya gonderilmemeli")
+
+    monkeypatch.setattr(pc, "approve", unexpected)
+    assert "16 KiB" in asyncio.run(pc.gate("PowerShell", {"command": "x" * 17000}))
 
 
 def test_approve_without_token(monkeypatch):

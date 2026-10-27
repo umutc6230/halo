@@ -55,7 +55,7 @@ export class Header {
   frame(dt: number, n: Notch): void {
     // Panel (sarki sozu ve hakkinda haric), kapsul ve yaklasma durumlarinda gorunur.
     const show =
-      n.st === St.Idle || n.st === St.Peek || (n.st === St.Panel && !n.wide && !n.about);
+      !n.approving && (n.st === St.Idle || n.st === St.Peek || (n.st === St.Panel && !n.wide && !n.about));
     const a = show ? Math.min(Math.max((n.hNow - 14) / 12, 0), 1) * (1 - n.mascotVis) : 0;
     this.root.style.opacity = a.toFixed(3);
     this.root.style.visibility = a < 0.01 ? "hidden" : "visible";

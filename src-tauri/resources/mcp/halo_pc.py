@@ -62,27 +62,22 @@ def classify(name: str, args: dict) -> str:
 
 def describe(name: str, args: dict) -> tuple[str, str]:
     """Onay penceresi icin (baslik, ayrinti)."""
-    mode = args.get("mode", "")
-    if name == "PowerShell":
-        return "PowerShell komutu calistirilsin mi?", str(args.get("command", ""))
-    if name == "FileSystem":
-        dest = f" -> {args['destination']}" if args.get("destination") else ""
-        return f"Dosya islemi: {mode}", f"{args.get('path', '')}{dest}"
-    if name == "Registry":
-        val = f" = {args.get('value')}" if mode == "set" else ""
-        return f"Kayit defteri: {mode}", f"{args.get('path', '')}\\{args.get('name', '')}{val}"
-    if name == "Process":
-        return "Surec sonlandirilsin mi?", str(args.get("name") or args.get("pid") or "")
-    if name == "App" and mode == "launch_executable":
-        extra = " ".join(map(str, args.get("args") or []))
-        return "Program calistirilsin mi?", f"{args.get('executable', '')} {extra}".strip()
-    if name == "App":
-        return (
-            "Asistan bilgisayari kullanmak istiyor",
-            f"Uygulama: {mode} {args.get('name', '')}".strip(),
-        )
-    short = json.dumps({k: v for k, v in args.items() if k != "ctx"}, ensure_ascii=False)[:200]
-    return "Asistan bilgisayari kullanmak istiyor", f"{name}: {short} (onaylarsan 5 dk serbest)"
+    titles = {
+        "PowerShell": "PowerShell komutu calistirilsin mi?",
+        "FileSystem": "Dosya islemi onayi",
+        "Registry": "Kayit defteri islemi onayi",
+        "Process": "Surec islemi onayi",
+        "App": "Uygulama islemi onayi",
+    }
+    title = titles.get(name, "Bilgisayar islemi onayi")
+    scope = (
+        "Onaylarsan tiklama/yazma/kisayol islemleri 5 dakika serbest."
+        if classify(name, args) == SESSION
+        else "Bu onay yalniz bu islem icin gecerlidir."
+    )
+    # Modelden gelen tum parametreler gorunur; komut, dosya icerigi veya arguman kesilmez.
+    detail = json.dumps(args, ensure_ascii=False, indent=2)
+    return title, f"Arac: {name}\n{scope}\n\n{detail}"
 
 
 def approve(title: str, detail: str) -> bool:
@@ -102,6 +97,8 @@ async def gate(name: str, args: dict, now: float | None = None) -> str | None:
     if level == FREE or (level == SESSION and now < _session_until):
         return None
     title, detail = describe(name, args)
+    if len(json.dumps({"title": title, "detail": detail}).encode("utf-8")) > 16 * 1024:
+        return "Onay metni cok uzun (16 KiB); islem calistirilmadi. Daha kucuk parcalara bolun."
     ok = await asyncio.to_thread(approve, title, detail)
     if not ok:
         return (
