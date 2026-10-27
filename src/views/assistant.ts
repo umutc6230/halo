@@ -374,6 +374,7 @@ export function assistantView(n: Notch): View {
       log.append(d);
     }
     log.scrollTop = log.scrollHeight;
+    log.classList.toggle("scrolled", log.scrollTop > 0);
     const last = [...app.chat].reverse().find((m) => m.role === "assistant" && !m.error);
     copy.style.display = last && !app.busy ? "" : "none";
     copy.title = S.copy;
@@ -533,6 +534,7 @@ export function assistantView(n: Notch): View {
     if (page === "mail") paintMail();
   }
 
+  log.onscroll = () => log.classList.toggle("scrolled", log.scrollTop > 0);
   copy.onclick = () => {
     const last = [...app.chat].reverse().find((m) => m.role === "assistant" && !m.error);
     if (last) navigator.clipboard?.writeText(last.text).catch(() => {});

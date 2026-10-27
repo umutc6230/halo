@@ -78,6 +78,7 @@ svg {
 }
 .layer > *,
 .view > *,
+.as-page > *,
 .player > *,
 .w-main > *,
 .w-set > * {
@@ -1115,6 +1116,8 @@ svg {
 }
 .as-msg.user {
   color: var(--sub);
+  font-size: 11px;
+  line-height: 14px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1453,4 +1456,9 @@ button.as-row:hover {
   font-size: 9.5px;
   line-height: 12px;
   overflow: hidden;
+}
+
+/* Uzun cevap kaydirilinca ust kenar yumusakca solar; basliga yapismaz. */
+.as-log.scrolled {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 12px);
 }
