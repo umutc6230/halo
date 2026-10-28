@@ -266,6 +266,7 @@ export function voiceTest(): void {
 
 export function initVoice(): void {
   replyHooks.delta = (t) => feed(t, false);
+  replyHooks.cancel = stopSpeaking;
   replyHooks.cron = (t) => say(`${S.reminder}. ${t}`);
   on<{ phase: "down" | "up"; ms: number }>("halo://voice-key", (k) => (k.phase === "down" ? keyDown() : keyUp(k.ms)));
   on<string>("halo://voice-key-error", (k) => info(S.keyBusy(S.keyNames[k] ?? k), 4500));

@@ -27,3 +27,14 @@ Kontroller:
 
 Bu kontrol yerel WebView2, gercek HTTP/SMTP ve 120 saniyelik zamanlayici testinin
 yerine gecmez. Kaynak Rust/Python testleri ayri calistirilir.
+
+## Asistan is yasam dongusu
+
+`/tests/ui/assistant.html` sayfasinda ayni cursor yardimcisi paneli acar.
+Bir istek yazip gonder: giris devre disi, Gonder yerine Durdur gorunur.
+Durdur'a bas: `haloTest.commands` ayni is kimligiyle assistant_cancel icermeli;
+`await haloTest.confirm()` oncesi giris acilmamali, sonrasinda acilmali.
+Is gunlugu running/stopping/cancelled gecislerini gostermeli.
+Ikinci istekten sonra `await haloTest.answer()` ile uzun yanit ver; gunlukte
+Yanıt hazır satirini acip sonuna kaydir. HTML ornegi calismadan metin kalmali.
+Bu fixture yalniz IPC mock; disk kaliciligi Rust testleriyle sinanir.

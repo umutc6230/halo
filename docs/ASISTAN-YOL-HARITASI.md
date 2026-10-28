@@ -140,6 +140,10 @@ yol cozumleme ve eksik bilesen gorunurlugu eklendi; Python/model paketleme yapil
 
 ## Ilk gelistirme paketi onerisi
 
+2026-10-28 uygulama durumu: birinci maddenin is kimligi, kalici gunluk ve gercek
+Durdur bolumleri kaynakta tamamlandi. Sonuc ekrani yanit ile dogrulanmis dis islemi
+ayiriyor; araclara ozel sonuc kaniti toplama henuz yapilmadi. Diger maddeler sirada.
+
 1. Gorev kimlikleri, yerel gorev gunlugu, gercek Durdur ve sonuc kaniti.
 2. "Hatirladiklarim" ekrani ve izinli belge aramasi.
 3. Once kullanilan tek hesap saglayicisiyla OAuth + takvim + taslak/onay akisi.

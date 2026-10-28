@@ -31,3 +31,4 @@ __pycache__/
 .coverage
 .playwright-cli/
 output/playwright/
+output/release/

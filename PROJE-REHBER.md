@@ -76,6 +76,16 @@
 - PC onayi tum JSON argumanlarini gosterir. Rust metni kesmez. 16 KiB asan islem reddedilir; HTTP basligi govdeden ayri cozulur (parcali UTF-8 hatasi giderildi).
 - `runtime.rs`: ortam degiskeni > runtime.json > EXE yani runtime > LocalAppData > eski TTS proje yolu. Hatali acik secimde sessiz fallback yok. `runtime_status` yalniz dosya mevcudiyetini raporlar.
 - `docs/KURULUM.md` mevcut kurulum sinirlarini ve konfigurasyonu anlatir. Runtime/model paketlemesi halen ayri dagitim isidir.
-- Kaynakli asistan gelistirme onerileri `docs/ASISTAN-YOL-HARITASI.md` icinde; oneriler henuz uygulanmadi.
+- Kaynakli asistan gelistirme onerileri `docs/ASISTAN-YOL-HARITASI.md` icinde; ilk asama asagida.
 - Dogrulama: 34 TS + 37 Python + 32 Rust; Python toplam kapsam %80,8. Browser test fixture: `tests/ui/approval.html` (yalniz Vite dev, mock IPC).
+
+## Kisisel asistan ilk asama (2026-10-28)
+
+- `tasks.rs`: atomik JSON gunlugu, son 100 is. Istek/yanit en cok 64 bin karakter, en cok 100 arac olayi; arama/SQLite ve kullanici hafizasi bu asamada yok. Delta bellekte birikir, arac/son durumda diske kaydolur; ani cokus son kismi kaybedebilir.
+- Durumlar: running/stopping/answered/failed/cancelled/interrupted. answered yalniz yanit alindigini belirtir; dis islem kaniti sayilmaz. Bozuk dosyanin ustune yazilmaz, yeni is engellenir.
+- `assistant_send` istemci UUID'sini nanobot'a `webui:true, turn_id` ile verir. Arayuz yalniz etkin kimligi kabul eder, cron ayri kalir. Ayni anda tek on plan isi, yinelenen kimlik reddi; WebView yenilenince etkin is geri baglanir.
+- `assistant_cancel`: ayni sohbete tam `/stop`, kontrol kimligi `stop-<id>`. stopping sirasindaki asil tur sonu yeterli degil; motorun kimlikli `Stopped N task(s).` / `No active task to stop.` cevabi beklenir. Iptal dis islemleri geri almaz.
+- Durdur bekleyen onaylarin tamamini reddeder (onay protokolunde gorev kimligi yok); iptal sirasinda yeni onay da reddedilir. Bu nedenle ayni anda bekleyen cron onayi da reddedilebilir. Goreve bagli onay protokolu sonraki asama.
+- Baglanti/kapanis kesintisinde otomatik tekrar yok, dis sonuc belirsiz olarak kaydedilir. 6 dk arayuz zaman asimi gercek iptal ister. Yeni sohbet etkin is varken engellenir.
+- `tests/assistant.test.ts`, Rust journal/protokol testleri ve `tests/ui/assistant.html` test fixture'i eklendi. Gercek gateway'de izole test isi durduruldu; yeni kurulu EXE uctan uca testi teslim adiminda.
 

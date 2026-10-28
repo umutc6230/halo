@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="tr">
+<head><meta charset="utf-8"><title>Halo assistant lifecycle test</title></head>
+<body>
+<div id="stage"><div id="shade"></div><svg id="shape"><path/></svg><div id="clip"></div></div>
+<script type="module">
+import { mockIPC, mockWindows } from "/node_modules/@tauri-apps/api/mocks.js";
+import { emit } from "/node_modules/@tauri-apps/api/event.js";
+const commands = [], tasks = [];
+mockIPC(async (cmd, args) => {
+  if (cmd === "store_load" && args.name === "settings") return {tab: 5};
+  if (cmd === "assistant_status") return {installed:true,has_key:true,ready:true,connected:true,model:"test"};
+  if (cmd === "or_models") return {models:[],fetched_at:0,stale:false};
+  if (cmd === "shelf_list" || cmd === "assistant_history") return [];
+  if (cmd === "task_history") return [...tasks].reverse();
+  if (cmd === "assistant_send") {
+    commands.push({cmd,...args});
+    tasks.push({id:args.id,prompt:args.text,files:[],state:"running",created_at:Date.now(),updated_at:Date.now(),response:"",tools:[],note:""});
+    await emit("halo://tasks");
+  }
+  if (cmd === "assistant_cancel") {
+    commands.push({cmd,...args});
+    tasks.find(t => t.id === args.id).state = "stopping";
+    await emit("halo://tasks");
+  }
+  return null;
+},{shouldMockEvents:true});
+mockWindows("main");
+window.haloTest = {
+  commands, tasks,
+  async cursor(x,y) { await emit("halo://cursor",{x,y}); },
+  async event(kind,turn,text="") { await emit("halo://assistant",{kind,turn,text}); },
+  async confirm() {
+    const t=tasks.at(-1); t.state="cancelled"; t.note="Motor durduruldu; onceki dis islemler geri alinmadi.";
+    await emit("halo://assistant",{kind:"cancelled",turn:t.id,text:""}); await emit("halo://tasks");
+  },
+  async answer() {
+    const t=tasks.at(-1); t.state="answered"; t.response="<img src=x onerror=alert(1)>\n"+"Uzun yanit satiri\n".repeat(35)+"YANIT SONU";
+    t.note="Yanit alindi. Dis islem bagimsiz dogrulanmadi.";
+    await emit("halo://assistant",{kind:"delta",turn:t.id,text:t.response});
+    await emit("halo://assistant",{kind:"end",turn:t.id,text:""}); await emit("halo://tasks");
+  }
+};
+await import("/src/main.ts");
+</script>
+</body>
+</html>

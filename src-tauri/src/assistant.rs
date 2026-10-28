@@ -40,6 +40,8 @@ pub struct Assistant {
     /// Gorev eylemleri (`webui_request`) icin bekleyen cevaplar.
     pending: Mutex<HashMap<String, oneshot::Sender<Value>>>,
     seq: AtomicU64,
+    /// Gonderme, durdurma ve sohbet degisimi ayni sirada uygulanir.
+    commands: Mutex<()>,
 }
 
 #[derive(Serialize, Clone)]
@@ -339,6 +341,10 @@ pub fn start(app: &AppHandle) {
 
 /// Halo kapanirken (ve yeniden baslatmadan once) nanobot'u kapatir.
 pub fn stop(app: &AppHandle) {
+    if let Ok(Some(t)) = crate::tasks::active(app) {
+        emit(app, Ev { kind: "error", turn: t.id, text: "Asistan yeniden baslatildi veya kapatildi; dis sonucu kontrol edin.".into() });
+    }
+    crate::tasks::interrupt(app);
     let state = app.state::<Assistant>();
     state.generation.fetch_add(1, Ordering::SeqCst);
     *state.tx.lock().unwrap_or_else(|e| e.into_inner()) = None;
@@ -410,8 +416,11 @@ fn translate(v: &Value, turns: &mut Turns) -> Option<Ev> {
         }
         "turn_end" => {
             let turn = turn_of(v, turns);
-            turns.current.clear();
-            Some(Ev { kind: "end", turn, text: String::new() })
+            if turns.current == turn { turns.current.clear(); }
+            let outcome = v.get("outcome").and_then(Value::as_str).unwrap_or("completed");
+            let kind = if outcome == "completed" { "end" } else if outcome == "cancelled" { "cancelled" } else { "error" };
+            let text = v.get("failure_message").and_then(Value::as_str).unwrap_or(if kind == "error" { "Motor isi tamamlayamadi." } else { "" }).to_string();
+            Some(Ev { kind, turn, text })
         }
         "error" => {
             let detail = v.get("detail").and_then(|d| d.as_str()).unwrap_or("hata");
@@ -477,7 +486,7 @@ async fn ws_loop(app: AppHandle, gen: u64) {
                                     let _ = tx.send(v);
                                 }
                             } else if let Some(ev) = translate(&v, &mut turns) {
-                                emit(&app, ev);
+                                handle_event(&app, ev);
                             }
                         }
                     }
@@ -503,6 +512,10 @@ async fn ws_loop(app: AppHandle, gen: u64) {
         state.connected.store(false, Ordering::SeqCst);
         if alive() {
             *state.tx.lock().unwrap_or_else(|e| e.into_inner()) = None;
+            if let Ok(Some(t)) = crate::tasks::active(&app) {
+                crate::tasks::interrupt(&app);
+                emit(&app, Ev { kind: "error", turn: t.id, text: "Baglanti kesildi; dis islem sonucu bilinmiyor. Is otomatik tekrarlanmayacak.".into() });
+            }
             // Yarim kalan tur varsa arayuz beklemede kalmasin.
             if !turns.current.is_empty() {
                 emit(&app, Ev { kind: "error", turn: turns.current.clone(), text: "Asistan baglantisi koptu.".into() });
@@ -581,21 +594,66 @@ fn attachments(files: &[String]) -> Result<Vec<Value>, String> {
 /// Mesaj gonderir; cevap `halo://assistant` olaylariyla akar. `now`: arayuzun yerel saati
 /// (nanobot modele saati vermiyor; "2 dk sonra hatirlat" gibi istekler icin gerekli).
 #[tauri::command]
-pub async fn assistant_send(app: AppHandle, text: String, files: Vec<String>, now: String) -> Result<(), String> {
+pub async fn assistant_send(app: AppHandle, id: String, text: String, files: Vec<String>, now: String) -> Result<(), String> {
     let state = app.state::<Assistant>();
+    let _guard = state.commands.lock().unwrap_or_else(|e| e.into_inner());
     let tx = state.tx.lock().unwrap_or_else(|e| e.into_inner()).clone().ok_or("Asistan hazir degil. Biraz sonra tekrar dene.")?;
     let chat = chat_id().ok_or("Sohbet kimligi olusturulamadi.")?;
     let content = format!("{}\n\n[Halo: su an {}]", text.trim(), now.trim());
-    let mut env = json!({ "type": "message", "chat_id": chat, "content": content });
+    if text.trim().is_empty() { return Err("Istek bos olamaz.".into()); }
+    let mut env = json!({ "type": "message", "chat_id": chat, "content": content, "webui": true, "turn_id": id });
     if !files.is_empty() {
         env["media"] = Value::Array(attachments(&files)?);
     }
-    tx.send(env.to_string()).map_err(|_| "Asistan baglantisi koptu.".to_string())
+    crate::tasks::begin(&app, id.clone(), chat, text, files)?;
+    if tx.send(env.to_string()).is_err() {
+        crate::tasks::event(&app, &id, "error", "Istek gonderilemedi.")?;
+        return Err("Asistan baglantisi koptu.".into());
+    }
+    Ok(())
+}
+
+fn stop_ack(text: &str) -> bool {
+    text == "No active task to stop." || text.strip_prefix("Stopped ").and_then(|s| s.strip_suffix(" task(s).")).is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
+fn handle_event(app: &AppHandle, mut ev: Ev) {
+    let mut confirmed_stop = false;
+    if let Some(id) = ev.turn.strip_prefix("stop-") {
+        if ev.kind != "delta" || !stop_ack(&ev.text) { return; }
+        let Ok(Some(t)) = crate::tasks::active(app) else { return };
+        if t.id != id || t.state != "stopping" { return; }
+        confirmed_stop = true;
+        ev = Ev { kind: "cancelled", turn: id.to_string(), text: "Durduruldu. Daha once yapilan dis islemler geri alinmadi.".into() };
+    }
+    if !confirmed_stop && matches!(ev.kind, "end" | "error" | "cancelled") && crate::tasks::active(app).ok().flatten().is_some_and(|t| t.id == ev.turn && t.state == "stopping") { return; }
+    // Kimliksiz ya da baska ise ait mesajlari yeni istegin sonucu sayma.
+    if let Err(e) = crate::tasks::event(app, &ev.turn, ev.kind, &ev.text) {
+        emit(app, Ev { kind: "error", turn: ev.turn.clone(), text: e });
+        return;
+    }
+    emit(app, ev);
+}
+
+#[tauri::command]
+pub fn assistant_cancel(app: AppHandle, id: String) -> Result<(), String> {
+    let state = app.state::<Assistant>();
+    let _guard = state.commands.lock().unwrap_or_else(|e| e.into_inner());
+    let t = crate::tasks::active(&app)?.ok_or("Calisan is yok.")?;
+    if t.id != id { return Err("Bu is artik etkin degil.".into()); }
+    let tx = state.tx.lock().unwrap_or_else(|e| e.into_inner()).clone().ok_or("Baglanti yok; durdurma teyit edilemiyor.")?;
+    crate::tasks::event(&app, &id, "stopping", "")?;
+    crate::approval::cancel_pending(&app);
+    let env = json!({"type":"message", "chat_id":t.chat_id, "content":"/stop", "webui":true, "turn_id":format!("stop-{id}")});
+    tx.send(env.to_string()).map_err(|_| "Durdurma gonderilemedi; yeniden deneyin.".to_string())
 }
 
 /// Yeni sohbet: yeni kimlik uretip ona baglanir (onceki baglam kapanir; gorevler surer).
 #[tauri::command]
 pub fn assistant_new_chat(app: AppHandle) -> Result<(), String> {
+    let state = app.state::<Assistant>();
+    let _guard = state.commands.lock().unwrap_or_else(|e| e.into_inner());
+    if crate::tasks::active(&app)?.is_some() { return Err("Once calisan isi durdurun.".into()); }
     let c = stored_random("chat.id", 16, true).map(|c| format!("halo-{c}")).ok_or("Sohbet kimligi olusturulamadi.")?;
     if let Some(tx) = app.state::<Assistant>().tx.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         let _ = tx.send(json!({ "type": "attach", "chat_id": c }).to_string());
@@ -864,6 +922,24 @@ pub(crate) mod job {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_engine_stop_ack_is_accepted() {
+        assert!(stop_ack("Stopped 2 task(s)."));
+        assert!(stop_ack("No active task to stop."));
+        assert!(!stop_ack("Stopped all tasks."));
+        assert!(!stop_ack("Stopped 2 task(s). More text"));
+        assert!(!stop_ack("Stopped  task(s)."));
+    }
+
+    #[test]
+    fn failed_end_is_not_a_success_and_old_end_keeps_current_turn() {
+        let mut turns = Turns { current: "new-task".into() };
+        let v = json!({"event":"turn_end","turn_id":"old-task","outcome":"failed","failure_message":"Model failed"});
+        let ev = translate(&v, &mut turns).unwrap();
+        assert_eq!(ev.kind, "error");
+        assert_eq!(turns.current, "new-task");
+    }
 
     #[test]
     fn detects_pdf_text_layer() {

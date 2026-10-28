@@ -1,6 +1,7 @@
 // Asistan sekmesi: nanobot (gateway) ile yazisma + ayarlar (OpenRouter anahtari, model, test),
 // model secici (OpenRouter listesi, 24 sa cache) ve zamanlanmis gorevler (cron).
-import { app, ask, newChat, pollAssistant, watch } from "../app";
+import { app, ask, cancelTask, newChat, pollAssistant, watch } from "../app";
+import { workLog } from "./work-log";
 import { I } from "../icons";
 import { call, invokeRaw } from "../ipc";
 import type { Notch } from "../notch";
@@ -16,7 +17,7 @@ interface ModelList { models: Model[]; fetched_at: number; stale: boolean; warni
 interface TestResult { ok: boolean; ms: number; cost?: number; reply: string; error?: string }
 interface Task { id: string; name: string; enabled: boolean; kind: string; at_ms?: number; every_ms?: number; expr?: string; message: string; next_ms?: number; last_status?: string }
 
-type Page = "chat" | "settings" | "models" | "tasks" | "voice" | "mail" | "setup";
+type Page = "chat" | "settings" | "models" | "tasks" | "voice" | "mail" | "setup" | "work";
 interface MailStatus { addr: string; imap: string; smtp: string; has_pass: boolean }
 interface TtsStatus { installed: boolean; running: boolean; ready: string[] }
 
@@ -53,6 +54,9 @@ export function assistantView(n: Notch): View {
   const status = pos(el("div", "as-status"), 44, 32, 334, 62);
   const copy = pos(el("button", "circ as-copy", I.copy), 384, 34, 20, 20);
   const gear = center(el("button", "circ sm", I.sliders), 394, 19, 20, 20);
+  const workB = pos(el("button", "pill sm"), 302, 9.5, 76, 20);
+  workB.onclick = () => go("work");
+  const journal = workLog(() => go("chat"));
   const form = pos(el("form", "as-form"), 44, 98, 334, 26);
   const chip = el("span", "as-chip");
   const input = el("input", "as-input") as HTMLInputElement;
@@ -63,7 +67,7 @@ export function assistantView(n: Notch): View {
   mic.type = "button";
   mic.onclick = () => toggleVoice();
   form.append(chip, input, mic, send);
-  chat.append(log, status, copy, gear, form);
+  chat.append(log, status, copy, gear, workB, form);
   let files: string[] = [];
 
   // ---------------- ayarlar ----------------
@@ -87,7 +91,7 @@ export function assistantView(n: Notch): View {
   const tasksB = pos(el("button", "pill sm"), 86, 102, 78, 20);
   const voiceB = pos(el("button", "pill sm"), 168, 102, 58, 20);
   const mailB = pos(el("button", "pill sm"), 230, 102, 72, 20);
-  const newB = pos(el("button", "pill sm"), 306, 102, 92, 20);
+  const newB = pos(el("button", "pill sm"), 306, 102, 92, 20) as HTMLButtonElement;
   const setupB = pos(el("button", "pill sm"), 310, 9.5, 88, 20);
   set.append(setupB);
   set.append(back, setTitle, lKey, lModel, lTasks, keyVal, keySub, keyInput, keyEdit, keyDel, modelBtn, modelSub, testB, testSub, tasksB, voiceB, mailB, newB);
@@ -243,7 +247,7 @@ export function assistantView(n: Notch): View {
       setupText.textContent = report.components.map((c) => `${c.name}: ${c.found ? S.componentFound : S.componentMissing}${c.path ? `\n${c.path}` : ""}`).join("\n\n") + `\n\n${report.error ?? S.setupHint}`;
     } catch (e) { setupText.textContent = String(e); }
   }
-  root.append(chat, set, pick, tasks, vpage, mpage, setup);
+  root.append(chat, set, pick, tasks, vpage, mpage, setup, journal.el);
 
   let key: KeyInfo | null = null;
   let editingKey = false;
@@ -259,6 +263,7 @@ export function assistantView(n: Notch): View {
     if (p === "settings") loadKey(true);
     if (p === "models") loadModels(false);
     if (p === "tasks") loadTasks();
+    if (p === "work") void journal.load();
     if (p === "voice") loadTts();
     if (p === "setup") void loadRuntime();
     if (p === "mail") ((mailNote = ""), loadMail());
@@ -398,9 +403,9 @@ export function assistantView(n: Notch): View {
       else d.textContent = m.text;
       log.append(d);
     }
-    if (app.busy && tail[tail.length - 1]?.role !== "assistant") {
+    if (app.stopping || (app.busy && tail[tail.length - 1]?.role !== "assistant")) {
       const d = el("div", "as-msg assistant thinking");
-      d.textContent = app.tool ? `${toolName(app.tool)}…` : S.thinking;
+      d.textContent = app.stopping ? S.stoppingWork : app.tool ? `${toolName(app.tool)}…` : S.thinking;
       log.append(d);
     }
     log.scrollTop = log.scrollHeight;
@@ -409,7 +414,12 @@ export function assistantView(n: Notch): View {
     copy.style.display = last && !app.busy ? "" : "none";
     copy.title = S.copy;
     gear.title = S.asSettings;
-    send.disabled = app.busy || !ready;
+    send.disabled = !app.busy && !ready;
+    send.innerHTML = app.busy ? "■" : I.send;
+    send.title = app.busy ? (app.stopping ? S.stoppingWork : S.stopWork) : S.assistant;
+    send.setAttribute("aria-label", app.busy ? S.stopWork : S.assistant);
+    input.disabled = app.busy;
+    workB.textContent = S.workLog;
     mic.title = S.micTitle;
     mic.classList.toggle("on", app.voice.phase === "listening");
     form.classList.toggle("busy", app.busy);
@@ -418,6 +428,7 @@ export function assistantView(n: Notch): View {
   }
 
   function paintSettings() {
+    newB.disabled = app.busy;
     setTitle.textContent = S.asSettings;
     lKey.textContent = S.apiKey;
     lModel.textContent = S.model;
@@ -557,6 +568,7 @@ export function assistantView(n: Notch): View {
   }
 
   function paint() {
+    journal.el.style.display = page === "work" ? "" : "none";
     setupB.textContent = setupTitle.textContent = S.setup;
     setupRefresh.textContent = S.refresh;
     setup.style.display = page === "setup" ? "" : "none";
@@ -581,6 +593,7 @@ export function assistantView(n: Notch): View {
   };
   form.onsubmit = (e) => {
     e.preventDefault();
+    if (app.busy) { void cancelTask(); return; }
     const t = input.value.trim();
     if (!t || app.busy) return;
     const f = files;

@@ -14,6 +14,7 @@ mod peripherals;
 mod secret;
 mod shelf;
 mod store;
+mod tasks;
 mod system;
 mod tray;
 mod voice;
@@ -69,6 +70,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(window::WinState::default())
         .manage(assistant::Assistant::default())
+        .manage(tasks::Tasks::default())
         .manage(tray::TrayState(Mutex::new(None)))
         .invoke_handler(tauri::generate_handler![
             window::set_hit_rect,
@@ -88,6 +90,8 @@ pub fn run() {
             open_link,
             assistant::assistant_status,
             assistant::assistant_send,
+            assistant::assistant_cancel,
+            tasks::task_history,
             assistant::assistant_new_chat,
             assistant::assistant_history,
             approval::approval_answer,

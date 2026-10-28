@@ -23,6 +23,7 @@ const MAX_BODY: usize = 16 * 1024;
 const WAIT: Duration = Duration::from_secs(120);
 
 static SEQ: AtomicU64 = AtomicU64::new(1);
+static CANCEL_EPOCH: AtomicU64 = AtomicU64::new(0);
 static PENDING: Mutex<Option<HashMap<u64, oneshot::Sender<bool>>>> = Mutex::new(None);
 
 #[derive(Serialize, Clone)]
@@ -109,9 +110,21 @@ async fn handle(app: AppHandle, mut s: TcpStream, token: String) {
         return respond(s, "400 Bad Request", json!({"error": "title and detail required"})).await;
     };
     let ask = Ask { id: SEQ.fetch_add(1, Ordering::SeqCst), title, detail };
+    let epoch = CANCEL_EPOCH.load(Ordering::SeqCst);
+    if crate::tasks::active(&app).ok().flatten().is_some_and(|t| t.state == "stopping") {
+        return respond(s, "200 OK", json!({"approved":false})).await;
+    }
     let (tx, rx) = oneshot::channel();
-    PENDING.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new).insert(ask.id, tx);
-    let _ = app.emit("halo://approval", ask.clone());
+    let queued = {
+        let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
+        if epoch != CANCEL_EPOCH.load(Ordering::SeqCst) { false }
+        else {
+            pending.get_or_insert_with(HashMap::new).insert(ask.id, tx);
+            let _ = app.emit("halo://approval", ask.clone());
+            true
+        }
+    };
+    if !queued { return respond(s, "200 OK", json!({"approved":false})).await; }
     let approved = matches!(tokio::time::timeout(WAIT, rx).await, Ok(Ok(true)));
     if let Some(m) = PENDING.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
         m.remove(&ask.id);
@@ -148,8 +161,18 @@ pub fn start(app: AppHandle) {
 }
 
 /// Kullanicinin karari (notch'taki Onayla / Reddet).
+pub fn cancel_pending(app: &AppHandle) {
+    CANCEL_EPOCH.fetch_add(1, Ordering::SeqCst);
+    let pending = PENDING.lock().unwrap_or_else(|e| e.into_inner()).take().unwrap_or_default();
+    for (id, tx) in pending {
+        let _ = tx.send(false);
+        let _ = app.emit("halo://approval-done", id);
+    }
+}
+
 #[tauri::command]
-pub fn approval_answer(id: u64, ok: bool) {
+pub fn approval_answer(app: AppHandle, id: u64, ok: bool) {
+    let ok = ok && !crate::tasks::active(&app).ok().flatten().is_some_and(|t| t.state == "stopping");
     if let Some(tx) = PENDING.lock().unwrap_or_else(|e| e.into_inner()).as_mut().and_then(|m| m.remove(&id)) {
         let _ = tx.send(ok);
     }

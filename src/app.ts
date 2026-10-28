@@ -121,6 +121,8 @@ export const app = {
   peak: 0, // cikis sesi tepe seviyesi (canli ses dalgasi)
   chat: [] as Chat[],
   busy: false, // asistan cevap uretiyor
+  activeTask: "",
+  stopping: false,
   assistant: { installed: false, has_key: false, ready: false, connected: false, model: "" } as AssistantStatus,
   tool: "", // asistanin o an kullandigi arac (cron, web_search...)
   waterCfg: { ...WATER_DEFAULT } as WaterCfg,
@@ -286,6 +288,14 @@ export async function boot(): Promise<void> {
   }));
 
   await Promise.all(ready);
+  // WebView yenilenirse calisan isi yeniden gondermeden ona baglan.
+  const work = await call<{id: string; state: string}[]>("task_history");
+  const active = work?.find(t => t.state === "running" || t.state === "stopping");
+  if (active && !app.activeTask) {
+    app.activeTask = active.id;
+    app.busy = true;
+    app.stopping = active.state === "stopping";
+  }
   call("resync");
   pollAssistant();
   setInterval(everySecond, 1000);
@@ -379,7 +389,7 @@ function everySecond(): void {
 }
 
 // ---------- asistan ----------
-type AsstEvent = { kind: "delta" | "tool" | "end" | "error" | "status"; turn: string; text: string };
+type AsstEvent = { kind: "delta" | "tool" | "end" | "error" | "cancelled" | "status"; turn: string; text: string };
 
 let pollTimer = 0;
 let historyLoaded = false;
@@ -399,19 +409,21 @@ export async function pollAssistant(): Promise<void> {
 }
 
 /** Ses denetleyicisinin (voice.ts) cevaplara baglanma noktasi. */
-export const replyHooks: { delta?: (text: string) => void; cron?: (text: string) => void } = {};
+export const replyHooks: { delta?: (text: string) => void; cron?: (text: string) => void; cancel?: () => void } = {};
 
 const cronText = new Map<string, string>();
 let turnDone: ((text?: string) => void) | null = null;
 let turnTimer = 0;
 
-function finishTurn(): void {
+function finishTurn(ok = true): void {
   window.clearTimeout(turnTimer);
   const last = app.chat[app.chat.length - 1];
   app.busy = false;
+  app.activeTask = "";
+  app.stopping = false;
   app.tool = "";
   app.chat = app.chat.slice(-20);
-  turnDone?.(last?.role === "assistant" && !last.error ? last.text : undefined);
+  turnDone?.(ok && last?.role === "assistant" && !last.error ? last.text : undefined);
   turnDone = null;
 }
 
@@ -437,17 +449,20 @@ function onCron(e: AsstEvent): void {
 function onAssistant(e: AsstEvent): void {
   if (e.kind === "status") return void pollAssistant();
   if (e.turn.startsWith("cron:")) return onCron(e);
+  if (!app.activeTask || e.turn !== app.activeTask) return;
   const last = app.chat[app.chat.length - 1];
   if (e.kind === "delta") {
     if (last?.role === "assistant" && !last.error && app.busy) last.text += e.text;
     else app.chat.push({ role: "assistant", text: e.text });
     app.tool = "";
-    replyHooks.delta?.(e.text);
+    if (!app.stopping) replyHooks.delta?.(e.text);
   } else if (e.kind === "tool") {
     app.tool = e.text;
   } else {
     if (e.kind === "error") app.chat.push({ role: "assistant", text: S.assistantError(e.text), error: true });
-    finishTurn();
+    if (e.kind === "cancelled") app.chat.push({ role: "assistant", text: S.taskCancelledNote, error: true });
+    if (e.kind === "error" || e.kind === "cancelled") replyHooks.cancel?.();
+    finishTurn(e.kind === "end");
   }
   emit("assistant");
 }
@@ -466,28 +481,51 @@ export async function ask(text: string, files: string[] = []): Promise<string | 
   if (app.busy || !text.trim()) return;
   app.chat.push({ role: "user", text: files.length ? `${text}  [${files.join(", ")}]` : text });
   app.busy = true;
+  const id = crypto.randomUUID();
+  app.activeTask = id;
+  app.stopping = false;
   app.tool = "";
   emit("assistant");
   const done = new Promise<string | undefined>((res) => (turnDone = res));
   try {
-    await invokeRaw("assistant_send", { text, files, now: nowText() });
+    await invokeRaw("assistant_send", { id, text, files, now: nowText() });
   } catch (e) {
+    if (app.activeTask !== id) return done;
     app.chat.push({ role: "assistant", text: String(e), error: true });
-    finishTurn();
+    finishTurn(false);
     emit("assistant");
     return;
   }
-  // Uzun araclar (web arama, PDF) icin genis sure; asilirsa arayuz kilitli kalmasin.
+  if (app.activeTask !== id) return done;
+  // Zaman asimi isi bitmis saymaz: gercek iptal ister, motorun teyidini bekler.
   turnTimer = window.setTimeout(() => {
-    app.chat.push({ role: "assistant", text: S.assistantTimeout, error: true });
-    finishTurn();
-    emit("assistant");
+    if (app.activeTask === id) void cancelTask();
   }, 6 * 60_000);
   return done;
 }
 
 export async function newChat(): Promise<void> {
-  await call("assistant_new_chat");
-  app.chat = [];
+  if (app.busy) return;
+  try {
+    await invokeRaw("assistant_new_chat");
+    app.chat = [];
+  } catch (e) { app.chat.push({ role: "assistant", text: String(e), error: true }); }
   emit("assistant");
+}
+
+let cancelling = false;
+export async function cancelTask(): Promise<void> {
+  if (!app.activeTask || cancelling) return;
+  const id = app.activeTask;
+  cancelling = true;
+  app.stopping = true;
+  replyHooks.cancel?.();
+  emit("assistant");
+  try { await invokeRaw("assistant_cancel", { id }); }
+  catch (e) {
+    if (app.activeTask === id) {
+      app.chat.push({ role: "assistant", text: String(e), error: true });
+      app.stopping = false;
+    }
+  } finally { cancelling = false; emit("assistant"); }
 }

@@ -1482,3 +1482,10 @@ button.as-row:hover {
 .as-log.scrolled {
   mask-image: linear-gradient(to bottom, transparent 0, #000 12px);
 }
+/* Is gunlugu mevcut 420x140 panelin icinde kayar. */
+.work-log { font-size: 10px; color: #e5e5e5; }
+.work-log p { margin: 0 0 6px; }
+.work-note { color: #aaa; font-size: 9px; overflow-wrap: anywhere; }
+.work-row { border-top: 1px solid #333; padding: 5px 0; }
+.work-row summary { cursor: pointer; overflow-wrap: anywhere; }
+.work-body { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 5px; user-select: text; }
