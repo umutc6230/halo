@@ -87,5 +87,5 @@
 - `assistant_cancel`: ayni sohbete tam `/stop`, kontrol kimligi `stop-<id>`. stopping sirasindaki asil tur sonu yeterli degil; motorun kimlikli `Stopped N task(s).` / `No active task to stop.` cevabi beklenir. Iptal dis islemleri geri almaz.
 - Durdur bekleyen onaylarin tamamini reddeder (onay protokolunde gorev kimligi yok); iptal sirasinda yeni onay da reddedilir. Bu nedenle ayni anda bekleyen cron onayi da reddedilebilir. Goreve bagli onay protokolu sonraki asama.
 - Baglanti/kapanis kesintisinde otomatik tekrar yok, dis sonuc belirsiz olarak kaydedilir. 6 dk arayuz zaman asimi gercek iptal ister. Yeni sohbet etkin is varken engellenir.
-- `tests/assistant.test.ts`, Rust journal/protokol testleri ve `tests/ui/assistant.html` test fixture'i eklendi. Gercek gateway'de izole test isi durduruldu; yeni kurulu EXE uctan uca testi teslim adiminda.
+- `tests/assistant.test.ts`, Rust journal/protokol testleri ve `tests/ui/assistant.html` test fixture'i eklendi. 39 TS + 39 Rust testi gecti. 2026-10-29 kurulu EXE uctan uca: gercek Durdur motor teyidiyle cancelled, sonraki istek HALO_TEST_OK ile answered; yeniden baslatmada iki gunluk kaydi ve sohbet korundu. d793271 kaynakli 0.1.0 NSIS kuruldu (exit 0), Release yenilendi.
 

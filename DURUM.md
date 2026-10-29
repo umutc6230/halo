@@ -1,6 +1,6 @@
 # Halo - DURUM
 
-guncel: 2026-10-28 | son arac: Codex | dal: feature/assistant-task-journal
+guncel: 2026-10-29 | son arac: Codex | dal: feature/assistant-task-journal
 
 ## Ne
 Ekranin ust ortasinda yasayan, Nusa'nin gorunum ve hareketini birebir tasiyan kisisel notch (Tauri 2 + TS). Sonraki asamalarda sesli + yazili AI asistani.
@@ -27,12 +27,13 @@ Ekranin ust ortasinda yasayan, Nusa'nin gorunum ve hareketini birebir tasiyan ki
 - [x] PC kontrolu: Windows-MCP + Halo onay ara katmani
 - [x] Sohbet gecmisini acilista geri yukle
 
-## Son oturum (2026-10-28, Codex)
-- Kisisel asistan ilk asama: is kimligi, kalici son 100 is gunlugu, gercek `/stop`, durdurma teyidi, gec cevap izolasyonu. Kaynakta hazir; bu yeni asama henuz kurulu EXE'ye aktarilmadi.
+## Son oturum (2026-10-29, Codex)
+- Kisisel asistan ilk asama teslim edildi: is kimligi, kalici son 100 is gunlugu, gercek `/stop`, durdurma teyidi, gec cevap izolasyonu. Kaynak d793271; feature/assistant-task-journal push edildi.
 - Gunluk `%APPDATA%\halo\tasks.json`; yeniden acilista yarim is `interrupted`, otomatik tekrar yok. WebView yenilenince etkin ise baglanir. Yaniti dis islem basarisi olarak sunmaz.
 - Durdur sesi keser, bekleyen onaylari reddeder; yeni sohbet etkin is bitene kadar engellenir. 6 dk zaman asimi da gercek iptal ister.
 - 39 TS + 39 Rust testi ve Vite build gecti. Playwright mock: Durdur/teyit, tekrar giris, gunluk, uzun metin kaydirma ve HTML'in metin olarak gorunmesi dogrulandi.
-- Gercek nanobot 0.3.5: ayri test sohbetinde `running` goruldu, `/stop` yaniti `Stopped 1 task(s).` ve dogru turn_id ile geldi. Tam yeni Halo arayuzu + arka uc E2E kurulumu halen ayri teslim kontrolu.
+- Kurulu EXE E2E: Durdur -> motor teyidi -> cancelled; sonraki istek HALO_TEST_OK -> answered. Uygulama kapatilip acildi, iki kayit ve sohbet arayuzde korundu.
+- 0.1.0 NSIS build basarili; /S kurulumu exit 0. Kurulu EXE derlemeyle (Tauri bundle isareti disinda) ayni. v0.1.0 etiketi d793271; Release EXE ve SHA256SUMS yenilendi.
 - Onceki duzeltmeler: `7665b6f` fix/approval-runtime push edildi, v0.1.0 Release EXE + SHA256SUMS yayinlandi; /S /D ile mevcut Programs/Halo konumuna kuruldu (exit 0). Kurulu pencere/asistan ayarlari ve health 200 kontrol edildi.
 - Installer EXE'si Rust ciktisindan yalniz Tauri bundle isareti UNK -> NSS (3 bayt) farkli; release asset SHA256 yerel installer ile ayni.
 
@@ -50,7 +51,7 @@ Ekranin ust ortasinda yasayan, Nusa'nin gorunum ve hareketini birebir tasiyan ki
 Sesli asistan (WASAPI dinleme, OpenRouter tanima, TTS Studyo seslendirme), sohbet gecmisi geri yukleme, onay katmani, e-posta MCP araci, Windows-MCP (tarandi, kullanici onayiyla kuruldu) + onay ara katmani. Arka uc parcalari tek tek dogrulandi (TTS ilk ses 0,75 sn, tanima 1,7 sn, proxy: arac listesi + serbest arac + onaysiz PowerShell reddi). Ekran kilitli oldugu icin arayuzde HIC denenmedi.
 
 ## Siradaki adim
-- Yeni is gunlugu/Durdur asamasi icin teslim onayi; ardindan ayni surumde EXE/push/Release/kurulum ve yeni akisin kurulu uygulama E2E kontrolu. Sonraki gelistirme: arac sonuc kaniti adaptorleri + Hatirladiklarim ekrani.
+- Ilk asama ve teslim tamamlandi. Sonraki gelistirme: arac sonuc kaniti adaptorleri + Hatirladiklarim ekrani; tum kisisel asistan yol haritasi henuz tamamlanmadi.
 0. Kurulu surumle (Halo.exe) arka uc uctan uca dogrulandi: serbest PC araci (DisplayInventory) onaysiz calisti, PowerShell onay bekledi ve 120 sn sonra reddedildi; zorla kapatmada gateway da kapaniyor.
 1. Ekran acilinca arayuz testi: asistan ayarlari (anahtar/model/Test/Gorevler/Ses/E-posta), ses karti + Ctrl+Alt+Bosluk, onay baloncugu (PC kontrolu ve mail gonderme).
 2. Gmail uygulama sifresiyle e-posta hesabini ekle ve dene (kullanici).
